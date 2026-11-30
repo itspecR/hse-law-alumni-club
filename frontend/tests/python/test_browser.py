@@ -2327,7 +2327,7 @@ def test_bottom_tabs_share_width_and_mark_current_tab(page, width):
     tabs = page.get_by_role("navigation", name="Основные разделы")
     links = tabs.get_by_role("link")
     expect(page.locator(".club-header__burger")).to_be_visible()
-    expect(links).to_have_text(["Клуб", "Тренинги", "Мерч", "Кабинет"])
+    expect(links).to_have_text(["Клуб", "Дополнительное образование", "Мерч", "Кабинет"])
     expect(tabs.get_by_role("link", name="Мерч", exact=True)).to_have_attribute("aria-current", "page")
     expect(tabs.locator("[aria-current]")).to_have_count(1)
     boxes = [links.nth(index).bounding_box() for index in range(links.count())]

@@ -6,12 +6,12 @@
 <h1>{{ title }}</h1>
 <p>{% include 'trainings-lede.html' %}</p>
 </header>
-{% if items %}<p role="status">Тренингов: {{ items|length }}</p>{% endif %}
+{% if items %}<p role="status">Программ: {{ items|length }}</p>{% endif %}
 <div class="site-catalog">
 {% for item in items %}
 {{ program_card(item) }}
 {% endfor %}
 </div>
-{% if not items and not load_errors %}{{ empty('Тренингов пока нет', 'Когда откроется набор, программа появится здесь. Анонсы публикуем в Telegram-канале клуба.', telegram_channel, 'Канал клуба в Telegram') }}{% endif %}
+{% if not items and not load_errors %}{{ empty('Программ пока нет', 'Когда откроется набор, программа появится здесь. Анонсы публикуем в Telegram-канале клуба.', telegram_channel, 'Канал клуба в Telegram') }}{% endif %}
 </main>
 {% endblock %}
