@@ -642,7 +642,8 @@ async def test_home_shows_club_programs_after_join_steps(browser_client, dpo):
     block = page[page.index('id="club-programs"') : page.index('id="dpo-prices"')]
     assert '<h2 class="lux-h2 lux-reveal" id="lux-portfolio-title">Дополнительное образование.</h2>' in block
     assert '<p class="lux-lede">Образовательные интенсивы для&nbsp;юристов.</p>' in block
-    assert "Факультет права помогает выпускникам продолжать развитие после окончания Вышки." in block
+    assert "Факультет права помогает выпускникам" not in block
+    assert block.count('<p class="lux-lede">') == 1
     assert '<h3><a href="/portfolio/club-one">Переговоры для юристов</a></h3>' in block
     assert "Набор открыт · старт 1 декабря 2026" in block and "<dd>Смешанный</dd>" in block
     assert "45\u00a0000 ₽" in block and "Цена выпускника" not in block
@@ -1432,8 +1433,8 @@ async def test_join_cabinet_and_profile_texts_follow_glossary(browser_client):
 async def test_portfolio_texts_follow_glossary(browser_client):
     listing = (await browser_client.get("/portfolio")).text
     card = (await browser_client.get("/portfolio/club-one")).text
-    assert "Факультет права помогает выпускникам продолжать развитие после окончания Вышки." in listing
-    assert "образовательные интенсивы на&nbsp;1-2 дня о&nbsp;переговорах" in listing
+    header = '<header class="site-masthead">\n<h1>Образовательные интенсивы для юристов</h1>\n</header>'
+    assert header in listing and "Факультет права помогает выпускникам" not in listing
     assert '<span class="lux-sr"> о программе «' in listing
     assert "Промокод на скидку вводится в заявке." in card and "из двух скидок" not in card
     assert "Платить на сайте не нужно. Мы свяжемся с вами" in card
