@@ -518,7 +518,7 @@ async def test_failed_home_data_is_not_saved_offline():
     assert response.status_code == 200
     assert response.headers.get("X-Club-Offline") is None
     assert response.headers["cache-control"] == "no-store"
-    assert "Тренинги не&nbsp;загрузились" in response.text
+    assert "Программы не&nbsp;загрузились" in response.text
     assert "Программ в&nbsp;каталоге" not in response.text
     assert "data-starts-empty" not in response.text
 
@@ -604,7 +604,7 @@ HERO_SUBTITLE = "Встречи выпускников, тренинги и об
 
 async def test_home_texts_follow_glossary(browser_client, dpo):
     page = (await browser_client.get("/")).text
-    assert '<a href="/portfolio" class="foc lux-more">Тренинги <span' in page
+    assert '<a href="/portfolio" class="foc lux-more">Дополнительное образование <span' in page
     assert '<a href="/events" class="foc lux-more">Все события' in page
     assert HERO_SUBTITLE in page.split('<p class="lux-hero__lede">')[1].split("</p>")[0]
     assert '<p class="lux-hero__next" aria-hidden="true">' + HERO_SUBTITLE + "</p>" in page
@@ -613,6 +613,10 @@ async def test_home_texts_follow_glossary(browser_client, dpo):
         in page
     )
     assert "<h3>Проверка</h3><p>Мы подтверждаем статус выпускника факультета.</p>" in page
+    assert (
+        "<h3>Кабинет</h3><p>Откроется доступ к&nbsp;личным достижениям, запись на&nbsp;события, "
+        "раздел однокурсников и&nbsp;многое другое.</p>" in page
+    )
     assert "Скидка 15% с&nbsp;уровня «Знаток», от&nbsp;500&nbsp;баллов. Личная скидка" in page
     assert "Амбассадор" not in page
     home = (Path(club_web.__file__).parent / "templates/home.html").read_text()
@@ -636,13 +640,13 @@ async def test_home_shows_club_programs_after_join_steps(browser_client, dpo):
     page = (await browser_client.get("/")).text
     assert page.index('id="join-steps"') < page.index('id="club-programs"') < page.index('id="dpo-prices"')
     block = page[page.index('id="club-programs"') : page.index('id="dpo-prices"')]
-    assert '<h2 class="lux-h2 lux-reveal" id="lux-portfolio-title">Тренинги.</h2>' in block
-    assert '<p class="lux-lede">Тренинги по&nbsp;развитию навыков.</p>' in block
-    assert "Наши тренинги проходят как практикумы. Участники отрабатывают реальные кейсы" in block
+    assert '<h2 class="lux-h2 lux-reveal" id="lux-portfolio-title">Дополнительное образование.</h2>' in block
+    assert '<p class="lux-lede">Образовательные интенсивы для&nbsp;юристов.</p>' in block
+    assert "Факультет права помогает выпускникам продолжать развитие после окончания Вышки." in block
     assert '<h3><a href="/portfolio/club-one">Переговоры для юристов</a></h3>' in block
     assert "Набор открыт · старт 1 декабря 2026" in block and "<dd>Смешанный</dd>" in block
     assert "45\u00a0000 ₽" in block and "Цена выпускника" not in block
-    assert '<a href="/portfolio" class="foc lux-more">Все тренинги <span' in block
+    assert '<a href="/portfolio" class="foc lux-more">Все программы <span' in block
     assert '<h2><a href="/portfolio/club-one">' in (await browser_client.get("/portfolio")).text
 
 
@@ -677,7 +681,7 @@ async def test_empty_sections_show_tile_with_next_step():
                 path: (await client.get(path)).text
                 for path in ("/portfolio", "/news", "/podcasts", "/events", "/merch")
             }
-    assert '<p class="site-empty__title">Тренингов пока нет</p>' in pages["/portfolio"]
+    assert '<p class="site-empty__title">Программ пока нет</p>' in pages["/portfolio"]
     assert (
         'href="https://t.me/AlumniLawHSE" target="_blank" rel="noopener noreferrer">Канал клуба в Telegram'
         in pages["/portfolio"]
@@ -693,11 +697,11 @@ async def test_empty_sections_show_tile_with_next_step():
 @pytest.mark.parametrize(
     "status,payload,text,link",
     [
-        (200, [], '<p class="site-empty__title">Тренингов пока нет</p>', False),
+        (200, [], '<p class="site-empty__title">Программ пока нет</p>', False),
         (
             503,
             {"error": "Сервис временно недоступен"},
-            "Тренинги не&nbsp;загрузились. Обновите страницу или откройте раздел тренингов.",
+            "Программы не&nbsp;загрузились. Обновите страницу или откройте раздел дополнительного образования.",
             True,
         ),
     ],
@@ -714,7 +718,7 @@ async def test_home_club_programs_empty_and_failed_states(status, payload, text,
         ) as client:
             page = (await client.get("/")).text
     assert text in page and "site-catalog-card" not in page
-    assert ('class="foc lux-more">Все тренинги' in page) is link
+    assert ('class="foc lux-more">Все программы' in page) is link
 
 
 async def test_full_club_name_and_merch_text(browser_client):
@@ -729,7 +733,7 @@ async def test_hidden_changes_section_shows_stub_and_leaves_menus_and_search(hom
     home = (await browser_client.get("/")).text
     assert 'href="/changes"' not in home and "Изменения в&nbsp;праве</h3>" in home
     assert '<p class="lux-tile__lede">Раздел в&nbsp;разработке.</p>' in home
-    assert "<p>Тренинги, программы ДПО, события, подкасты и новости.</p>" in home
+    assert "<p>Дополнительное образование, программы ДПО, события, подкасты и новости.</p>" in home
     for path in ("/changes", "/changes/tg-18"):
         page = await browser_client.get(path)
         assert page.status_code == 200 and "<h1>Изменения в праве</h1>\n<p>Раздел в разработке.</p>" in page.text
@@ -748,7 +752,7 @@ async def test_home_hides_law_and_podcasts_section(browser_client, dpo):
 async def test_changes_section_returns_with_one_switch(changes_section, home_read_section, browser_client, dpo):
     home = (await browser_client.get("/")).text
     assert 'href="/changes"' in home and "Все изменения" in home
-    assert "<p>Тренинги, программы ДПО, события, подкасты и изменения в праве.</p>" in home
+    assert "<p>Дополнительное образование, программы ДПО, события, подкасты и изменения в праве.</p>" in home
     assert "Раздел в разработке" not in (await browser_client.get("/changes")).text
 
 
@@ -855,8 +859,8 @@ async def test_unavailable_changes_source_keeps_saved_materials_and_status(
 async def test_global_search_finds_club_programs_first(browser_client):
     response = await browser_client.get("/search", params={"q": "переговоры"})
     assert 'href="/portfolio/club-one"' in response.text
-    assert response.text.index("Тренинги</h2>") < response.text.index('href="/portfolio/club-one"')
-    assert "Тренинги</h2>" not in (await browser_client.get("/search", params={"q": "нет такого"})).text
+    assert response.text.index("Дополнительное образование</h2>") < response.text.index('href="/portfolio/club-one"')
+    assert "Дополнительное образование</h2>" not in (await browser_client.get("/search", params={"q": "нет такого"})).text
 
 
 async def test_search_survives_unexpected_portfolio_payload(monkeypatch):
@@ -1426,7 +1430,8 @@ async def test_join_cabinet_and_profile_texts_follow_glossary(browser_client):
 async def test_portfolio_texts_follow_glossary(browser_client):
     listing = (await browser_client.get("/portfolio")).text
     card = (await browser_client.get("/portfolio/club-one")).text
-    assert "<p>Наши тренинги проходят как практикумы. Участники отрабатывают реальные кейсы" in listing
+    assert "Факультет права помогает выпускникам продолжать развитие после окончания Вышки." in listing
+    assert "образовательные интенсивы на&nbsp;1-2 дня о&nbsp;переговорах" in listing
     assert '<span class="lux-sr"> о программе «' in listing
     assert "Промокод на скидку вводится в заявке." in card and "из двух скидок" not in card
     assert "Платить на сайте не нужно. Мы свяжемся с вами" in card
@@ -1512,7 +1517,7 @@ async def test_login_search_and_mini_texts_follow_glossary(browser_client, mini_
     note = "Скидка выпускника и все разделы кабинета откроются, когда мы подтвердим ваш статус."
     assert note in login and "Войти можно после того" not in login
     search = (await browser_client.get("/search")).text
-    assert search.count("<label>Тренинги, события, новости, подкасты<input") == 2
+    assert search.count("<label>Дополнительное образование, события, новости, подкасты<input") == 2
     assert "<p>Баллы, заявки и скидка выпускника.</p>" in (await browser_client.get("/tg")).text
 
 
@@ -1540,7 +1545,7 @@ def test_portfolio_price_without_amount_is_pending():
 
 
 async def test_portfolio_leads_the_navigation():
-    assert NAV[0] == ("/portfolio", "Тренинги")
+    assert NAV[0] == ("/portfolio", "Дополнительное образование")
 
 
 async def profile_page(profile):
@@ -1628,6 +1633,16 @@ async def test_give_form_takes_bounds_from_server_and_links_documents(browser_cl
     assert '<a href="/docs/oferta-pozhertvovanie.pdf" target="_blank" rel="noopener">' in page
     assert '<a href="/docs/soglasie-zhertvovatelya.pdf" target="_blank" rel="noopener">' in page
     assert 'content="index,follow"' in page
+
+
+async def test_give_directions_describe_distinct_programs_and_community_projects(browser_client):
+    page = (await browser_client.get("/give")).text
+    assert "<h3>Профессиональное развитие</h3>" in page
+    assert "Образовательные интенсивы, наставничество и&nbsp;карьерные проекты для&nbsp;выпускников и&nbsp;студентов." in page
+    assert "<h3>Развитие сообщества</h3>" in page
+    assert "Совместные инициативы, которые укрепляют связь поколений и&nbsp;сотрудничество с&nbsp;факультетом." in page
+    assert "<h3>Традиции факультета</h3>" in page
+    assert "Учебный процесс и&nbsp;исследования" not in page and "Студенты и&nbsp;преподаватели" not in page
 
 
 async def test_legal_pages_give_operator_email(browser_client):
@@ -2280,7 +2295,7 @@ async def test_closed_dpo_section_leads_home_and_leaves_links(browser_client):
     for path in ("/", "/cart", "/search?q=право"):
         page = (await browser_client.get(path)).text
         assert 'href="/dpo"' not in page and 'id="dpo-prices"' not in page
-    assert "Тренинги, события" in (await browser_client.get("/")).text
+    assert "Дополнительное образование, события" in (await browser_client.get("/")).text
 
 
 async def test_open_mini_app_page_is_served(browser_client, mini_app):

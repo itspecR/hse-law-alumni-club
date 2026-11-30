@@ -21,7 +21,7 @@
   ],
   "shortcuts": [
     { "name": "Личный кабинет", "short_name": "Кабинет", "url": "./lk?source=pwa", "icons": [{ "src": "./icon-192.png", "sizes": "192x192" }] },
-    { "name": "Тренинги", "short_name": "Тренинги", "url": "./portfolio?source=pwa", "icons": [{ "src": "./icon-192.png", "sizes": "192x192" }] },
+    { "name": "Дополнительное образование", "short_name": "Образование", "url": "./portfolio?source=pwa", "icons": [{ "src": "./icon-192.png", "sizes": "192x192" }] },
     { "name": "Подкасты", "short_name": "Подкасты", "url": "./podcasts?source=pwa", "icons": [{ "src": "./icon-192.png", "sizes": "192x192" }] },
     { "name": "Мерч", "short_name": "Мерч", "url": "./merch?source=pwa", "icons": [{ "src": "./icon-192.png", "sizes": "192x192" }] }
   ]
