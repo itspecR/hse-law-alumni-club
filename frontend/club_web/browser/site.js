@@ -631,7 +631,7 @@ function emptyState(title) {
   return box;
 }
 
-const READING_KINDS = { portfolio: "Тренинг", program: "Программа ДПО", news: "Новость", change: "Изменение в праве", podcast: "Подкаст", event: "Событие", merch: "Мерч" };
+const READING_KINDS = { portfolio: "Интенсив", program: "Программа ДПО", news: "Новость", change: "Изменение в праве", podcast: "Подкаст", event: "Событие", merch: "Мерч" };
 const savedDate = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Moscow" });
 
 function readingRow(item, removable) {

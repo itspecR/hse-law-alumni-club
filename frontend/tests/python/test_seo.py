@@ -381,7 +381,8 @@ async def test_giving_is_told_as_support_and_contribution():
         give = (await client.get("/give")).text
         home = (await client.get("/")).text
     assert GIVE_LEDE in give and GIVE_LEDE in home
-    assert "<p>Научные исследования и&nbsp;развитие учебного процесса факультета.</p>" in give
+    assert "Образовательные интенсивы, наставничество и&nbsp;карьерные проекты" in give
+    assert "Совместные инициативы, которые укрепляют связь поколений" in give
     assert "<p>Встречи выпускников, конференции и&nbsp;семинары.</p>" in give
     for old in ("стажировки", "формы обучения", "идут на&nbsp;развитие факультета"):
         assert old not in give and old not in home
@@ -434,18 +435,21 @@ async def test_about_page_takes_texts_from_the_office():
     assert meta["description"].startswith("Клуб объединяет выпускников факультета права НИУ ВШЭ.")
 
 
-async def test_section_of_club_programs_is_called_trainings():
+async def test_section_of_club_programs_is_called_continuing_education():
     async with site() as client:
         listing = await client.get("/portfolio")
         home = (await client.get("/")).text
         program = (await client.get("/portfolio/club-one")).text
     page, meta = listing.text, head(listing.text)
-    assert "<h1>Тренинги по развитию навыков</h1>" in page and '<a href="/portfolio"' in home
-    assert meta["title"] == "Тренинги по развитию навыков" + " - " + SITE_NAME
-    assert meta["description"].startswith("Тренинги по развитию навыков от клуба выпускников факультета права НИУ ВШЭ.")
+    assert "<h1>Образовательные интенсивы для юристов</h1>" in page and '<a href="/portfolio"' in home
+    assert meta["title"] == "Образовательные интенсивы для юристов" + " - " + SITE_NAME
+    assert meta["description"].startswith(
+        "Образовательные интенсивы для юристов от клуба выпускников факультета права НИУ ВШЭ."
+    )
     crumbs = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', program, re.S)[1])
     names = [item["name"] for node in crumbs["@graph"] for item in node.get("itemListElement", [])]
-    assert "</span> Тренинги</a>" in program and names[:2] == ["Главная", "Тренинги"]
+    assert "</span> Дополнительное образование</a>" in program
+    assert names[:2] == ["Главная", "Дополнительное образование"]
     for old in ("Портфель программ", "Программы клуба"):
         assert old not in page and old not in home and old not in program
 

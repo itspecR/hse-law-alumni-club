@@ -9,9 +9,14 @@ def labels(path):
     return [(label, current) for _, label, _, current in mobile_tabs(path)]
 
 
-def test_tabs_offer_trainings_while_dpo_is_off(monkeypatch):
+def test_tabs_offer_continuing_education_while_dpo_is_off(monkeypatch):
     monkeypatch.setattr(features, "DPO_ENABLED", False)
-    assert labels("/portfolio/contracts") == [("Клуб", False), ("Тренинги", True), ("Мерч", False), ("Кабинет", False)]
+    assert labels("/portfolio/contracts") == [
+        ("Клуб", False),
+        ("Дополнительное образование", True),
+        ("Мерч", False),
+        ("Кабинет", False),
+    ]
 
 
 def test_tabs_offer_news_and_dpo_while_dpo_is_on(monkeypatch):
