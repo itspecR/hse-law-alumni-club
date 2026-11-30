@@ -860,7 +860,9 @@ async def test_global_search_finds_club_programs_first(browser_client):
     response = await browser_client.get("/search", params={"q": "переговоры"})
     assert 'href="/portfolio/club-one"' in response.text
     assert response.text.index("Дополнительное образование</h2>") < response.text.index('href="/portfolio/club-one"')
-    assert "Дополнительное образование</h2>" not in (await browser_client.get("/search", params={"q": "нет такого"})).text
+    assert (
+        "Дополнительное образование</h2>" not in (await browser_client.get("/search", params={"q": "нет такого"})).text
+    )
 
 
 async def test_search_survives_unexpected_portfolio_payload(monkeypatch):
@@ -1638,7 +1640,10 @@ async def test_give_form_takes_bounds_from_server_and_links_documents(browser_cl
 async def test_give_directions_describe_distinct_programs_and_community_projects(browser_client):
     page = (await browser_client.get("/give")).text
     assert "<h3>Профессиональное развитие</h3>" in page
-    assert "Образовательные интенсивы, наставничество и&nbsp;карьерные проекты для&nbsp;выпускников и&nbsp;студентов." in page
+    assert (
+        "Образовательные интенсивы, наставничество и&nbsp;карьерные проекты для&nbsp;выпускников и&nbsp;студентов."
+        in page
+    )
     assert "<h3>Развитие сообщества</h3>" in page
     assert "Совместные инициативы, которые укрепляют связь поколений и&nbsp;сотрудничество с&nbsp;факультетом." in page
     assert "<h3>Традиции факультета</h3>" in page
