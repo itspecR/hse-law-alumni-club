@@ -2326,7 +2326,7 @@ async def test_home_shows_club_goals_right_after_themis():
     block = page[page.index('id="about-club"') :].split("</section>")[0]
     assert 'id="lux-about-title">Цели клуба.</h2>' in block and GOALS_INTRO in block
     assert block.count("<li>") == 4 and GOALS_ITEM in block and "<p>" not in block
-    assert 'href="/about" class="foc lux-more">Подробнее о клубе' in block
+    assert 'href="/about" class="foc lux-more lux-more--pill">Подробнее о клубе' in block
     assert page.index('class="lux-hero"') < page.index('id="about-club"') < page.index("camp-teaser-section")
 
 
