@@ -292,7 +292,7 @@ def test_all_sections_in_browser(page, width):
 
 
 def select_four_word_slogan(site):
-    site[1]["/pages/home"] = {"blocks": {"hero": {"title_pre": "Объединяем людей, сохраняем традиции."}}}
+    site[1]["/pages/home"] = {"blocks": {"hero": {"title_pre": "Объединяем людей сохраняем традиции"}}}
 
 
 @pytest.mark.parametrize("width", [1024, 1440])
