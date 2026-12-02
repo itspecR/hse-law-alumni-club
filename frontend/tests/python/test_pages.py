@@ -546,7 +546,7 @@ async def test_home_four_word_slogan_surrounds_centered_themis():
         if request.url.path == "/pages/home":
             return httpx.Response(
                 200,
-                json={"blocks": {"hero": {"title_pre": "Объединяем людей, сохраняем традиции."}}},
+                json={"blocks": {"hero": {"title_pre": "Объединяем людей сохраняем традиции"}}},
             )
         return httpx.Response(200, json=[])
 
@@ -558,8 +558,8 @@ async def test_home_four_word_slogan_surrounds_centered_themis():
     assert '<section class="lux-hero lux-hero--split"' in page
     title = page.split('<h1 class="lux-hero__title"', 1)[1].split("</h1>", 1)[0]
     left, right = title.split('<span class="lux-hero__word lux-hero__word--r">', 1)
-    assert re.findall(r'lux-hero__line"><span[^>]*>([^<]+)', left) == ["Объединяем", "людей,"]
-    assert re.findall(r'lux-hero__line"><span[^>]*>([^<]+)', right) == ["сохраняем", "традиции."]
+    assert re.findall(r'lux-hero__line"><span[^>]*>([^<]+)', left) == ["Объединяем", "людей"]
+    assert re.findall(r'lux-hero__line"><span[^>]*>([^<]+)', right) == ["сохраняем", "традиции"]
 
 
 async def test_home_three_word_slogan_keeps_single_side():
