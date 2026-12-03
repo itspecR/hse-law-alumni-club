@@ -1032,7 +1032,7 @@ def test_legal_pages_and_separate_form_consent(page, width):
     for path in ("/terms", "/consent", "/documents", "/requisites"):
         assert page.goto(path).status == 200
         expect(page.locator("main h1")).to_be_visible()
-        expect(page.locator("main")).to_contain_text("15 ноября 2026 года")
+        expect(page.locator("main")).to_contain_text("3 декабря 2026 года")
         expect(page.get_by_role("navigation", name="Правовые документы")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     expect(page.locator(".club-footer").get_by_role("link", name="Документы", exact=True)).to_have_attribute(
@@ -3289,7 +3289,7 @@ def test_portfolio_promo_preview_and_application(page, site, width):
     form.get_by_label("Телефон", exact=True).fill("+70000000000")
     form.get_by_label("Почта", exact=True).fill("applicant@example.test")
     form.get_by_label("Даю согласие на обработку персональных данных").check()
-    form.get_by_label("Соглашаюсь с условиями обучения").check()
+    form.get_by_label("Соглашаюсь с условиями участия").check()
     form.get_by_role("button", name="Отправить заявку", exact=True).click()
     receipt = page.locator(".portfolio-receipt")
     expect(receipt).to_contain_text("Промокод применен, скидка 15%.")
@@ -3335,7 +3335,7 @@ def test_application_retry_reuses_key_only_for_same_data(page, site):
     form.get_by_label("Телефон", exact=True).fill("+70000000000")
     form.get_by_label("Почта", exact=True).fill("applicant@example.test")
     form.get_by_label("Даю согласие на обработку персональных данных").check()
-    form.get_by_label("Соглашаюсь с условиями обучения").check()
+    form.get_by_label("Соглашаюсь с условиями участия").check()
     send = form.get_by_role("button", name="Отправить заявку", exact=True)
     keys = []
     for comment in ("", "", "Нужен договор"):
@@ -3359,7 +3359,7 @@ def test_portfolio_receipt_without_promo_has_no_discount_line(page, site):
     form.get_by_label("Телефон", exact=True).fill("+70000000000")
     form.get_by_label("Почта", exact=True).fill("applicant@example.test")
     form.get_by_label("Даю согласие на обработку персональных данных").check()
-    form.get_by_label("Соглашаюсь с условиями обучения").check()
+    form.get_by_label("Соглашаюсь с условиями участия").check()
     form.get_by_role("button", name="Отправить заявку", exact=True).click()
     receipt = page.locator(".portfolio-receipt")
     expect(receipt).to_contain_text("Заявка ALU-2026-000777 принята")
@@ -3813,7 +3813,7 @@ def test_club_program_without_price_waits_for_agreement(page, site, width):
     form.get_by_label("Телефон", exact=True).fill("+70000000000")
     form.get_by_label("Почта", exact=True).fill("applicant@example.test")
     form.get_by_label("Даю согласие на обработку персональных данных").check()
-    form.get_by_label("Соглашаюсь с условиями обучения").check()
+    form.get_by_label("Соглашаюсь с условиями участия").check()
     form.get_by_role("button", name="Отправить заявку", exact=True).click()
     expect(page.locator(".portfolio-receipt")).to_contain_text("Участников: 1 · стоимость уточняется")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
@@ -3886,7 +3886,7 @@ def test_portfolio_application_from_organization(page, site, width):
     form.get_by_label("Организация", exact=True).fill("ООО «Пример»")
     form.get_by_label("Число участников", exact=True).fill("3")
     form.get_by_label("Даю согласие на обработку персональных данных").check()
-    form.get_by_label("Соглашаюсь с условиями обучения").check()
+    form.get_by_label("Соглашаюсь с условиями участия").check()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     form.get_by_role("button", name="Отправить заявку", exact=True).click()
     receipt = page.locator(".portfolio-receipt")
@@ -3935,7 +3935,7 @@ def test_portfolio_application_goes_to_chosen_cohort(page, site, width):
     form.get_by_label("Телефон", exact=True).fill("+70000000000")
     form.get_by_label("Почта", exact=True).fill("applicant@example.test")
     form.get_by_label("Даю согласие на обработку персональных данных").check()
-    form.get_by_label("Соглашаюсь с условиями обучения").check()
+    form.get_by_label("Соглашаюсь с условиями участия").check()
     form.get_by_role("button", name="Отправить заявку", exact=True).click()
     assert not [write for write in site[2] if write["path"].endswith("/applications")]
     cohorts.get_by_text("Старт 1 февраля 2027").click()
@@ -3960,7 +3960,7 @@ def test_portfolio_application_for_self_skips_organization(page, site):
     form.get_by_label("От организации", exact=True).check()
     form.get_by_label("Для себя", exact=True).check()
     form.get_by_label("Даю согласие на обработку персональных данных").check()
-    form.get_by_label("Соглашаюсь с условиями обучения").check()
+    form.get_by_label("Соглашаюсь с условиями участия").check()
     form.get_by_role("button", name="Отправить заявку", exact=True).click()
     expect(page.locator(".portfolio-receipt")).to_contain_text("Участников: 1")
     body = site[2][-1]["body"]
