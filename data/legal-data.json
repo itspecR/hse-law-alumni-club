@@ -1,6 +1,6 @@
 {
-  "version": "2026-11-15",
-  "date": "15 ноября 2026 года",
+  "version": "2026-12-03",
+  "date": "3 декабря 2026 года",
   "operator": {
     "name": "Автономная некоммерческая организация «Клуб выпускников факультета Права НИУ ВШЭ»",
     "short_name": "АНО «Клуб выпускников факультета Права НИУ ВШЭ»",
@@ -11,19 +11,19 @@
     "email": "club@pravohse.ru"
   },
   "mailing_consent": {
-    "version": "2026-11-15",
-    "date": "15 ноября 2026 года"
+    "version": "2026-12-03",
+    "date": "3 декабря 2026 года"
   },
   "donation_consents": {
-    "offer": "2026-11-15",
-    "pdn": "2026-11-15"
+    "offer": "2026-12-03",
+    "pdn": "2026-12-03"
   },
   "campaign_consents": {
     "gift": "2026-11-12"
   },
   "portfolio_consents": {
-    "pdn": "2026-11-15",
-    "terms": "2026-11-15"
+    "pdn": "2026-12-03",
+    "terms": "2026-12-03"
   },
   "documents": {
     "responsible_order": {
@@ -71,8 +71,8 @@
       ]
     },
     "education_contract": {
-      "title": "Договор об образовании",
-      "file": "/docs/dogovor-ob-obrazovanii.pdf",
+      "title": "Оферта (договор) об оказании услуг по проведению мероприятия",
+      "file": "/docs/oferta-meropriyatie.pdf",
       "paths": [
         "/portfolio-terms"
       ]
