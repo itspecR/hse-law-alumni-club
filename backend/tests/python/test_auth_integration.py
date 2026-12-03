@@ -133,7 +133,7 @@ async def test_registration_confirmation_and_secret_projection(database_app):
         consents = await app.state.database.rows(
             "SELECT consent_version,consent_at FROM alumni WHERE user_id=%s", (user["id"],)
         )
-        assert consents[0]["consent_version"] == PDN_POLICY_VERSION == "2026-11-15"
+        assert consents[0]["consent_version"] == PDN_POLICY_VERSION == "2026-12-03"
         assert consents[0]["consent_at"]
         previous = await app.state.database.rows(
             "SELECT consent_version FROM alumni WHERE id=%s", (previous_alumni_id,)

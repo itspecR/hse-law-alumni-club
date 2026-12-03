@@ -1015,7 +1015,7 @@ async def test_portfolio_pages_show_club_program_without_cart(browser_client):
         "Свободных мест" in card.text and 'max="20"' in card.text and "Мест нет. Заявку можно оставить" not in card.text
     )
     assert 'href="/docs/soglasie-zayavka-obuchenie.pdf"' in card.text
-    assert 'href="/docs/dogovor-ob-obrazovanii.pdf"' in card.text
+    assert 'href="/docs/oferta-meropriyatie.pdf"' in card.text
 
 
 async def portfolio_listing(items):
@@ -1570,7 +1570,7 @@ async def profile_page(profile):
         ("/mailing-consent", "/docs/soglasie-rassylki.pdf"),
         ("/give/offer", "/docs/oferta-pozhertvovanie.pdf"),
         ("/give/consent", "/docs/soglasie-zhertvovatelya.pdf"),
-        ("/portfolio-terms", "/docs/dogovor-ob-obrazovanii.pdf"),
+        ("/portfolio-terms", "/docs/oferta-meropriyatie.pdf"),
         ("/portfolio-consent", "/docs/soglasie-zayavka-obuchenie.pdf"),
     ],
 )
@@ -1584,7 +1584,7 @@ async def test_old_legal_addresses_lead_to_pdf_documents(browser_client, path, f
 
 async def test_documents_page_lists_published_pdfs(browser_client):
     page = (await browser_client.get("/documents")).text
-    assert "<h1>Документы</h1>" in page and "Редакция от 15 ноября 2026 года" in page
+    assert "<h1>Документы</h1>" in page and "Редакция от 3 декабря 2026 года" in page
     links = re.findall(r'<li><a href="(/docs/[a-z-]+\.pdf)">([^<]+)</a>, PDF</li>', page)
     assert len(links) == 9
     assert ("/docs/politika-pdn.pdf", "Политика в отношении обработки персональных данных") in links
