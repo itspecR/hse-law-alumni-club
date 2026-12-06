@@ -12,18 +12,15 @@
 <section class="lux-hero{{ ' lux-hero--split' if hero_words_right }}" aria-labelledby="lux-hero-title">
 <div class="lux-hero__stage">
 <h1 class="lux-hero__title" id="lux-hero-title" style="--hero-chars:{{ hero_chars }}">
-<span class="lux-hero__name">Клуб выпускников факультета права НИУ&nbsp;ВШЭ</span>
+<span class="lux-sr">Клуб выпускников факультета права НИУ&nbsp;ВШЭ: </span>
 {% if hero_words_right %}<span class="lux-hero__words">{% endif %}
 <span class="lux-hero__word lux-hero__word--l">{% for word in hero_words_left %}<span class="lux-hero__line"><span style="--i:{{ loop.index0 }}">{{ word }}</span></span> {% endfor %}</span>
 {% if hero_words_right %}<span class="lux-hero__word lux-hero__word--r">{% for word in hero_words_right %}<span class="lux-hero__line"><span style="--i:{{ loop.index0 + 2 }}">{{ word }}</span></span> {% endfor %}</span></span>{% endif %}
 </h1>
 <div class="lux-hero__figure">{% include 'themis.html' %}</div>
 <div class="lux-hero__foot">
+<p class="lux-hero__club">Клуб выпускников факультета права НИУ&nbsp;ВШЭ</p>
 <p class="lux-hero__lede">{{ subtitle }}</p>
-<div class="lux-hero__acts">
-{% if registration_open %}<a href="/join" class="foc lux-btn" data-member-link>{{ hero.cta_primary or 'Вступить в клуб' }}</a>{% else %}<a href="/give" class="foc lux-btn">Поддержать факультет</a>{% endif %}
-<a href="/portfolio" class="foc lux-more">Дополнительное образование <span class="lux-more__arrow" aria-hidden="true">›</span></a>
-</div>
 </div>
 <p class="lux-hero__next" aria-hidden="true">{{ subtitle }}</p>
 </div>

@@ -244,7 +244,8 @@ async def test_home_heading_names_the_club_and_skips_hidden_dpo():
     async with site() as client:
         page = (await client.get("/")).text
     heading = re.search(r"<h1[^>]*>(.*?)</h1>", page, re.S)[1]
-    assert '<span class="lux-hero__name">Клуб выпускников факультета права НИУ&nbsp;ВШЭ</span>' in heading
+    assert '<span class="lux-sr">Клуб выпускников факультета права НИУ&nbsp;ВШЭ: </span>' in heading
+    assert '<p class="lux-hero__club">Клуб выпускников факультета права НИУ&nbsp;ВШЭ</p>' in page
     assert "Традиции," in heading and page.count("<h1") == 1
     assert "ДПО" not in page.split('<p class="lux-hero__next"')[1].split("</p>")[0]
 
