@@ -1,5 +1,5 @@
 {% from 'macros.html' import empty,program_card,text_or %}
-<section class="lux-section lux-portfolio" id="club-programs" aria-labelledby="lux-portfolio-title">
+<section class="lux-section lux-portfolio{{ ' lux-section--compact' if not club_programs and 'portfolio' not in load_errors }}" id="club-programs" aria-labelledby="lux-portfolio-title">
 <div class="lux-wrap lux-split">
 <h2 class="lux-h2 lux-reveal" id="lux-portfolio-title">{% call text_or(section.title) %}Дополнительное образование.{% endcall %}</h2>
 <div class="lux-reveal" style="--d:1">
