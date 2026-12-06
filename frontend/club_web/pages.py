@@ -164,6 +164,12 @@ LEGAL_FILES = {
     for document in resource("legal-data.json")["documents"].values()
     for path in document["paths"]
 }
+CABINET_REDIRECTS = {
+    "/me/orders": "/lk#orders",
+    "/me/ledger": "/lk#points",
+    "/me/events": "/lk#club-overview",
+    "/me/classmates": "/lk#community",
+}
 
 
 def select_page(path):
@@ -577,6 +583,10 @@ async def legal_file_page(page):
     page.data["redirect"] = LEGAL_FILES[page.path]
 
 
+async def cabinet_redirect(page):
+    page.data["redirect"] = CABINET_REDIRECTS[page.path]
+
+
 async def changes_soon_page(page):
     data = page.data
     data["template"] = "changes-soon.html"
@@ -771,6 +781,7 @@ def office_rows(data, params, section):
 PAGE_ROUTES = (
     (lambda page: features.closed(page.path), closed_page),
     (lambda page: page.path in LEGAL_FILES, legal_file_page),
+    (lambda page: page.path in CABINET_REDIRECTS, cabinet_redirect),
     (lambda page: page.path == "/", home_page),
     (lambda page: page.path in ("/dpo", "/merch"), catalog_page),
     (lambda page: page.path == "/portfolio", portfolio_list_page),
