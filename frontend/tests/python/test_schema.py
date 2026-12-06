@@ -135,7 +135,7 @@ async def test_support_lists_questions_and_campaign_has_breadcrumbs():
     assert questions[0]["@type"] == "Question" and questions[0]["name"] == "Как вступить в клуб?"
     assert questions[0]["acceptedAnswer"]["text"].startswith("Отправьте заявку на сайте.")
     trail = (await graph("/give/intensive"))["BreadcrumbList"]["itemListElement"]
-    assert [row["name"] for row in trail] == ["Главная", "Поддержать факультет", "Искусство влияния"]
+    assert [row["name"] for row in trail] == ["Главная", "Внести вклад в развитие факультета", "Искусство влияния"]
 
 
 @pytest.mark.parametrize(

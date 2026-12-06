@@ -4962,3 +4962,20 @@ def test_campaign_editor_shows_text_style_warning_after_save(page, site):
     warning = page.locator("[data-style-warning]")
     expect(warning).to_be_visible()
     expect(warning).to_contain_text("длинное или среднее тире")
+
+
+def test_home_goals_stack_left_with_plain_numbers_and_larger_type(chromium, site):
+    context = chromium.new_context(base_url=site[0], viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+    context.add_init_script("localStorage.setItem('club_cookie_consent','essential');")
+    page = context.new_page()
+    page.goto("/")
+    head = page.locator(".lux-about__head").bounding_box()
+    goals = page.locator(".lux-goals").bounding_box()
+    assert head and goals
+    assert goals["y"] >= head["y"] + head["height"] - 1
+    assert abs(goals["x"] - head["x"]) <= 2
+    size = page.locator(".lux-goals li").first.evaluate("node => parseFloat(getComputedStyle(node).fontSize)")
+    assert size >= 20, size
+    marker = page.locator(".lux-goals li").first.evaluate("node => getComputedStyle(node, '::before').content")
+    assert "decimal-leading-zero" not in marker and "01" not in marker, marker
+    context.close()

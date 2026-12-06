@@ -797,7 +797,7 @@ async def test_office_home_form_switches_slogans_and_edits_goals(browser_client)
     options = re.findall(r'<option value="([^"]+)"', form)
     assert options[-4:] == resource("home-data.json")["slogans"]
     assert '<input type="hidden" name="hero.title_accent" value="">' in form
-    assert 'aria-label="Цели клуба" data-rich class="office-rich">- Объединение выпускников' in form
+    assert 'aria-label="Цели клуба" data-rich class="office-rich">- Сохраняем связь выпускников' in form
 
 
 async def test_office_uses_dark_theme(browser_client):
@@ -1705,10 +1705,11 @@ async def test_give_form_offers_only_available_methods(card, transfer, choice, m
 
 async def test_give_is_reachable_from_header_menu_footer_and_home(browser_client):
     home = (await browser_client.get("/")).text
-    assert '<a href="/give" class="foc club-header__give" aria-label="Поддержать факультет"' in home
-    assert '<a href="/give" class="club-menu__give">Поддержать факультет</a>' in home
-    assert '<li>\n<a href="/give">Поддержать факультет</a>\n</li>' in home
-    assert '<a href="/give" class="foc lux-btn lux-btn--ghost">Поддержать факультет</a>' in home
+    assert '<a href="/give" class="foc club-header__give" aria-label="Внести вклад в развитие факультета"' in home
+    assert ">Внести вклад</a>" in home
+    assert '<a href="/give" class="club-menu__give">Внести вклад</a>' in home
+    assert '<li>\n<a href="/give">Внести вклад</a>\n</li>' in home
+    assert '<a href="/give" class="foc lux-btn lux-btn--ghost">Внести вклад</a>' in home
 
 
 async def test_give_thanks_is_generic_and_hidden_from_search(browser_client):
@@ -2343,14 +2344,15 @@ async def test_about_page_says_that_joining_is_paused():
     assert "Отправьте заявку на сайте" not in page
 
 
-GOALS_INTRO = "<li>Объединение выпускников факультета права НИУ ВШЭ, создание сообщества интеллектуальной элиты</li>"
-GOALS_ITEM = "<li>Формирование пространства для профессионального развития</li>"
+GOALS_INTRO = "<li>Сохраняем связь выпускников разных лет между собой и с факультетом права</li>"
+GOALS_ITEM = "<li>Поддерживаем проекты, традиции и развитие факультета права НИУ ВШЭ</li>"
 
 
 async def test_home_shows_club_goals_right_after_themis():
     routes = {"/pages/home": (200, {"blocks": {}}), "/campaigns/current": (200, {"campaign": PUBLIC_CAMPAIGN})}
     page = (await rendered("/", routes)).text
     block = page[page.index('id="about-club"') :].split("</section>")[0]
+    assert 'class="lux-wrap lux-about__stack"' in block
     assert 'id="lux-about-title">Цели клуба.</h2>' in block and GOALS_INTRO in block
     assert block.count("<li>") == 4 and GOALS_ITEM in block and "<p>" not in block
     assert 'href="/about" class="foc lux-more lux-more--pill">Подробнее о клубе' in block
