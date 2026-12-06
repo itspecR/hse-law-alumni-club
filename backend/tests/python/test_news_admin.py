@@ -3,7 +3,7 @@ import pytest
 from pydantic import ValidationError
 from test_community_integration import account
 
-from club_api.modules.content.admin import NewsBody
+from club_api.modules.content.admin import NewsBody, ProductBody
 
 NEWS = {"title": "Встреча выпускников", "body": "Текст новости"}
 
@@ -15,9 +15,11 @@ def test_news_time_without_zone_is_moscow_and_empty_time_is_skipped():
     assert NewsBody.model_validate({**NEWS, "published_at": ""}).published_at is None
 
 
-def test_news_defaults_to_published_club_news():
+def test_news_defaults_to_draft_club_news():
     body = NewsBody.model_validate(NEWS)
-    assert (body.origin, body.status, body.cover, body.source_url) == ("club", "published", None, None)
+    assert (body.origin, body.status, body.cover, body.source_url) == ("club", "draft", None, None)
+    product = ProductBody.model_validate({"title": "Толстовка", "category": "Одежда", "price": 100000})
+    assert product.status == "published"
 
 
 @pytest.mark.parametrize(
@@ -50,6 +52,7 @@ async def test_staff_set_date_cover_origin_and_take_news_off_the_site(database_a
             "cover": "https://pravo.hse.ru/data/cover.jpg",
             "origin": "faculty",
             "source_url": "https://pravo.hse.ru/news/1133936920.html",
+            "status": "published",
         }
         assert (await client.patch("/admin/news/" + news_id, headers=headers, json=change)).status_code == 200
         assert (

@@ -61,7 +61,9 @@ async def test_office_edit_moves_the_date_in_the_sitemap(database_app):
         assert (await stored_dates(app))[path] == OLD_MOMENT.date().isoformat()
         await client.patch("/admin/events/" + event, headers=headers, json={"location": "Москва"})
         assert (await stored_dates(app))[path] == today
-        news = await client.post("/admin/news", headers=headers, json={"title": "Новость с датой", "body": "Текст"})
+        news = await client.post(
+            "/admin/news", headers=headers, json={"title": "Новость с датой", "body": "Текст", "status": "published"}
+        )
         sitemap = (await client.get("/sitemap.xml")).text
     assert news.status_code == 200 and (await stored_dates(app))["/news/novost-s-datoj"] == today
     assert "/events/vstrecha-s-datoj</loc><lastmod>" + today + "</lastmod>" in sitemap

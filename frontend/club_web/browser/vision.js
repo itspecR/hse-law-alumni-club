@@ -20,6 +20,9 @@ export function renderVision(html = document.documentElement) {
   for (const [action, label] of Object.entries(LABELS)) for (const button of buttons(action)) button.textContent = label(html);
   for (const [action, css] of Object.entries(PRESSED)) for (const button of buttons(action)) button.setAttribute("aria-pressed", String(html.classList.contains(css)));
   for (const button of document.querySelectorAll(TOGGLES)) button.setAttribute("aria-pressed", String(html.classList.contains("vis")));
+  const bar = document.querySelector("#vision");
+  if (html.classList.contains("vis") && bar) html.style.setProperty("--vis-bar-h", bar.offsetHeight + "px");
+  else html.style.removeProperty("--vis-bar-h");
 }
 
 export function focusVision(on) {

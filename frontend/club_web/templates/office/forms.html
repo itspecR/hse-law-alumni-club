@@ -110,7 +110,7 @@
 {% endmacro %}
 {% macro block_nav(blocks,label) %}
 <nav class="program-editor__nav" aria-label="{{ label }}">
-{% for anchor,heading,fields in blocks %}<a href="#{{ anchor }}" data-block-link>{{ heading }}</a>{% endfor %}
+{% for anchor,heading,fields in blocks %}<a href="#{{ anchor }}" data-block-link{% if loop.first %} aria-current="true"{% endif %}>{{ heading }}</a>{% endfor %}
 </nav>
 {% endmacro %}
 {% macro block_sections(blocks,record) %}

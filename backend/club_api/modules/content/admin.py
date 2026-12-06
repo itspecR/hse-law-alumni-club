@@ -53,7 +53,7 @@ class NewsBody(Body):
     cover: str | None = Field(default=None, max_length=500)
     source_url: str | None = Field(default=None, max_length=255)
     origin: Literal["club", "faculty"] = "club"
-    status: Literal["draft", "published", "archived"] = "published"
+    status: Literal["draft", "published", "archived"] = "draft"
 
     @field_validator("published_at")
     @classmethod
@@ -144,7 +144,9 @@ async def product_reservations(connection, id):
         raise ApiError(409, "Товар зарезервирован в незавершенной заявке. Сначала завершите или отмените ее.")
 
 
-def content_crud(route, table, model, *, sort, fields, subject, notify=None, scope=None, relation=None, guard=None):
+def content_crud(
+    route, table, model, *, sort, fields, subject, notify=None, scope=None, relation=None, guard=None, check=None
+):
     patch_model = partial(model)
     scope = scope or {}
     filters = {name: {"_eq": value} for name, value in scope.items()}
@@ -185,7 +187,13 @@ def content_crud(route, table, model, *, sort, fields, subject, notify=None, sco
             await request.services.push.to_all(
                 {"title": notify, "body": data["title"], "url": route.replace("/admin", "")}
             )
-        return {"ok": True, "id": row["id"], **({"slug": row["slug"]} if table in ("programs", "products") else {})}
+        warnings = check(data) if check else []
+        return {
+            "ok": True,
+            "id": row["id"],
+            **({"slug": row["slug"]} if table in ("programs", "products") else {}),
+            **({"warnings": warnings} if warnings else {}),
+        }
 
     @api_view(body=patch_model, permission=require_admin)
     async def patch(request: HttpRequest, id: str):
@@ -197,7 +205,8 @@ def content_crud(route, table, model, *, sort, fields, subject, notify=None, sco
         await audit(
             request, subject + ".patch", actor="admin:" + admin["userId"], subject=subject + ":" + id, detail=data
         )
-        return {"ok": True}
+        warnings = check(data) if check else []
+        return {"ok": True, **({"warnings": warnings} if warnings else {})}
 
     @api_view(permission=require_admin)
     async def delete(request: HttpRequest, id: str):

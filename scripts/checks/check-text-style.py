@@ -19,6 +19,7 @@ LOGGER_METHODS = {"debug", "info", "warning", "error", "exception", "critical"}
 SCRIPTS = "frontend/club_web/browser"
 TEMPLATES = "frontend/club_web/templates"
 LEGAL_TEMPLATES = "legal"
+CHECKED_LEGAL_TEMPLATES = {"legal/requisites.html"}
 DATA_FILES = ("data/domain-data.json", "data/faq-data.json")
 SEARCH_KEYS = {"triggers"}
 
@@ -86,7 +87,8 @@ def sources():
     for path in sorted((ROOT / SCRIPTS).glob("*.js")):
         yield path, javascript_failures
     for path in sorted((ROOT / TEMPLATES).rglob("*.html")):
-        if LEGAL_TEMPLATES not in path.relative_to(ROOT / TEMPLATES).parts:
+        relative = path.relative_to(ROOT / TEMPLATES)
+        if LEGAL_TEMPLATES not in relative.parts or relative.as_posix() in CHECKED_LEGAL_TEMPLATES:
             yield path, template_failures
     for name in DATA_FILES:
         yield ROOT / name, lambda code: data_failures(json.loads(code))

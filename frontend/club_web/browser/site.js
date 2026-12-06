@@ -38,6 +38,27 @@ function store(key, value) {
 }
 
 const authEmailKey = "club-auth-email";
+const officeWarningsKey = "club-office-warnings";
+
+function rememberWarnings(warnings) {
+  try {
+    if (Array.isArray(warnings) && warnings.length) sessionStorage.setItem(officeWarningsKey, JSON.stringify(warnings));
+    else sessionStorage.removeItem(officeWarningsKey);
+  } catch {}
+}
+
+function showOfficeWarnings() {
+  let warnings = [];
+  try {
+    warnings = JSON.parse(sessionStorage.getItem(officeWarningsKey) || "[]");
+    sessionStorage.removeItem(officeWarningsKey);
+  } catch {}
+  if (!Array.isArray(warnings) || !warnings.length) return;
+  const text = warnings.join(" ");
+  const slot = document.querySelector("[data-style-warning]");
+  if (slot) { slot.textContent = text; slot.hidden = false; }
+  else warn(text);
+}
 
 function rememberEmail(value) {
   try { sessionStorage.setItem(authEmailKey, value); } catch {}
@@ -577,6 +598,7 @@ async function perform(target, body) {
       target.after(link);
       notice("Заявка " + result.number + " сохранена.");
     } else if (target.dataset.openRecord && result.id) {
+      rememberWarnings(result.warnings);
       location.href = url(target.dataset.openRecord + encodeURIComponent(result.id));
     } else if (target.dataset.next) {
       location.href = url(target.dataset.next);
@@ -595,7 +617,10 @@ async function perform(target, body) {
       if (cart && currentPath() !== "/cart") {
         void updateCartCount();
         notice("Корзина обновлена.");
-      } else if (await refresh()) notice(cart ? "Корзина обновлена." : target.dataset.done || "Изменения сохранены.");
+      } else {
+        rememberWarnings(result.warnings);
+        if (await refresh()) notice(cart ? "Корзина обновлена." : target.dataset.done || "Изменения сохранены.");
+      }
     }
   } finally {
     if (checkout) pendingCheckout = false;
@@ -748,6 +773,7 @@ function setupPage() {
   void prefillContacts();
   watchApplicationDock();
   prepareOfficeFilters();
+  showOfficeWarnings();
   document.querySelectorAll("[data-member-link]").forEach(link => {
     link.dataset.guestLabel ||= link.textContent;
     link.dataset.guestHref ||= link.getAttribute("href");

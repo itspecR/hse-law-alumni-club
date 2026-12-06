@@ -47,6 +47,11 @@ class TextStyleTests(unittest.TestCase):
         self.assertTrue(text_style.template_failures("<small>факультета права&nbsp;Вышки</small>"))
         self.assertEqual(text_style.template_failures("<p>Клуб выпускников факультета права НИУ ВШЭ</p>"), [])
 
+    def test_requisites_template_is_checked_while_other_legal_templates_stay_skipped(self):
+        paths = {path.relative_to(text_style.ROOT).as_posix() for path, _ in text_style.sources()}
+        self.assertIn("frontend/club_web/templates/legal/requisites.html", paths)
+        self.assertNotIn("frontend/club_web/templates/legal/terms.html", paths)
+
 
 if __name__ == "__main__":
     unittest.main()

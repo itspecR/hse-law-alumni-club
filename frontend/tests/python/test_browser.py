@@ -4896,3 +4896,69 @@ def test_closed_registration_phone_menu_shows_cabinet_for_member(chromium, site)
     expect(member_link).to_have_text("Кабинет")
     expect(member_link).to_have_attribute("href", "/lk")
     context.close()
+
+
+def test_office_active_items_use_white_fill_and_vision_keeps_logout_on_screen(chromium, site):
+    context = chromium.new_context(base_url=site[0], viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+    context.add_init_script("localStorage.setItem('club_admin_token','admin-qa');")
+    page = context.new_page()
+    page.goto("/admin/news")
+    active = page.locator(".office-nav-group a[aria-current]")
+    expect(active).to_be_visible()
+    colors = active.evaluate("node => [getComputedStyle(node).backgroundColor, getComputedStyle(node).color]")
+    assert colors == ["rgb(245, 245, 247)", "rgb(0, 0, 0)"], colors
+
+    for zoom in ("1", "1.2", "1.4"):
+        page.evaluate(
+            f"localStorage.setItem('club_vision', JSON.stringify({{on:true,zoom:{zoom},scheme:'bw',noimg:false,serif:false,spacing:false}}));"
+        )
+        page.reload()
+        expect(page.locator("#vision")).to_be_visible()
+        box = page.locator('[data-action="logout-office"]').bounding_box()
+        assert box and box["y"] + box["height"] <= 901, (zoom, box)
+    context.close()
+
+
+def test_campaign_editor_shows_text_style_warning_after_save(page, site):
+    site[1]["/admin/campaigns"] = [
+        {
+            "id": "camp-1",
+            "slug": "intensive",
+            "status": "draft",
+            "title": "Интенсив",
+            "goal_amount": 1000000,
+            "extra_amount": 0,
+            "invite_threshold": 0,
+            "amounts": [],
+            "raised": 0,
+            "percent": 0,
+            "trainer_ids": [],
+            "trainer_roles": {},
+        }
+    ]
+    site[1]["/admin/trainers"] = []
+    site[1]["/admin/campaigns/camp-1/donors"] = {"items": [], "threshold": 0, "letter_ready": False}
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.add_init_script("localStorage.setItem('club_admin_token','admin-qa');")
+    page.route(
+        "**/api/admin/campaigns/camp-1",
+        lambda route: (
+            route.fulfill(
+                status=200,
+                content_type="application/json",
+                body='{"ok":true,"warnings":["Сбор сохранен, но в текстах есть нарушения правила «Тексты»: длинное или среднее тире."]}',
+            )
+            if route.request.method == "PATCH"
+            else route.continue_()
+        ),
+    )
+    page.goto("/admin/campaigns?id=camp-1")
+    active_block = page.locator(".program-editor__nav a[aria-current]").first
+    expect(active_block).to_be_visible()
+    colors = active_block.evaluate("node => [getComputedStyle(node).backgroundColor, getComputedStyle(node).color]")
+    assert colors == ["rgb(245, 245, 247)", "rgb(0, 0, 0)"], colors
+    page.locator('#campaign-form input[name="title"]').fill("Интенсив клуба")
+    page.locator("#campaign-form").get_by_role("button", name="Сохранить").click()
+    warning = page.locator("[data-style-warning]")
+    expect(warning).to_be_visible()
+    expect(warning).to_contain_text("длинное или среднее тире")

@@ -3,7 +3,7 @@ html.lux .office-sidebar, html.lux .office-account { background: var(--c-bg-sunk
 html.lux .office-brand img { border-radius: 6px; }
 html.lux .office-nav-group p { margin-bottom: 6px; font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 html.lux .office-nav-group a { border-left: 0; border-radius: 999px; padding: 10px 14px; transition: background-color 160ms ease, color 160ms ease; }
-html.lux .office-nav-group a[aria-current] { background: var(--lux-control); color: var(--c-text); }
+html.lux .office-nav-group a[aria-current] { background: var(--c-text); color: var(--c-text-inverse); font-weight: 600; }
 html.lux .office-account-mark { border-radius: 50%; background: var(--lux-control); color: var(--c-text); }
 html.lux .office-topbar { border-color: var(--c-line); }
 html.lux .office-page-header h1 { font-weight: 200; }
@@ -15,7 +15,7 @@ html.lux .site-office input[type="file"] { background: var(--c-bg-sunken); }
 @media (hover: hover) and (pointer: fine) {
   html.lux .office-nav-group a:not([aria-current]):hover { background: var(--lux-hover); color: var(--c-text); }
 }
-html.lux .site-office :is(.site-office-content, .office-sidebar) a:not([class]) { color: var(--c-text); text-decoration-color: var(--lux-hairline); text-underline-offset: 4px; }
+html.lux .site-office :is(.site-office-content, .office-sidebar) a:not([class]):not([aria-current]) { color: var(--c-text); text-decoration-color: var(--lux-hairline); text-underline-offset: 4px; }
 html.lux .site-office input[type=checkbox], html.lux .site-office input[type=radio] { width: 20px; height: 20px; accent-color: var(--c-accent); }
 html.lux .site-office label:has(> input[type=checkbox]), html.lux .site-office label:has(> input[type=radio]) { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
 html.lux .site-office input[type=file] { border: 0; padding: 0; background: none; color: var(--c-text-3); font-size: 15px; }
