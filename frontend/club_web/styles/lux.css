@@ -134,7 +134,7 @@ html.lux .club-header__brand { gap: 12px; min-height: 44px; }
 html.lux .club-header__emblem { width: 26px; height: 26px; border-radius: 6px; }
 html.lux .club-header__lockup { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; }
 html.lux .club-header__lockup small { display: none; }
-html.lux .club-header__nav { gap: 26px; }
+html.lux .club-header__nav { gap: 18px; }
 html.lux .club-header__link { display: inline-flex; align-items: center; min-height: 44px; padding: 0; font-size: 14px; color: var(--lux-mute); text-decoration: none; transition: color 160ms ease; }
 html.lux .club-header__link[aria-current="page"] { color: var(--lux-ink); text-decoration: none; }
 html.lux .club-header__tools { gap: 0; margin-left: 4px; }

@@ -292,7 +292,7 @@ def test_all_sections_in_browser(page, width):
 
 
 def select_four_word_slogan(site):
-    site[1]["/pages/home"] = {"blocks": {"hero": {"title_pre": "Объединяем людей сохраняем традиции"}}}
+    site[1]["/pages/home"] = {"blocks": {"hero": {"title_pre": "Объединяем людей Сохраняем традиции"}}}
 
 
 @pytest.mark.parametrize("width", [1024, 1440])
@@ -1843,10 +1843,10 @@ def test_home_hero_stays_usable_without_scroll_scene(chromium, site, viewport, v
     page = context.new_page()
     page.goto("/")
     assert page.locator(".lux-hero__stage").evaluate("node => getComputedStyle(node).position") != "sticky"
-    button = page.locator(".lux-hero__foot .lux-btn")
-    button.scroll_into_view_if_needed()
+    lede = page.locator(".lux-hero__foot .lux-hero__lede")
+    lede.scroll_into_view_if_needed()
     expect(page.locator(".lux-hero__foot")).to_have_css("opacity", "1")
-    expect(button).to_be_in_viewport()
+    expect(lede).to_be_in_viewport()
     for link in page.locator(".club-footer a").all():
         assert link.bounding_box()["height"] >= 44
     context.close()
