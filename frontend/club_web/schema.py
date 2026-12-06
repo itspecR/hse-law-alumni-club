@@ -22,7 +22,7 @@ SECTIONS = {
     "/portfolio": "Дополнительное образование",
     "/podcasts": "Подкасты клуба",
     "/merch": "Мерч клуба",
-    "/give": "Поддержать факультет",
+    "/give": "Внести вклад в развитие факультета",
 }
 ATTENDANCE = {
     "online": "https://schema.org/OnlineEventAttendanceMode",

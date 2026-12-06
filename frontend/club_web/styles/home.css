@@ -32,15 +32,14 @@
 .lux-split .lux-lede { margin-top: 0; }
 .lux-split .lux-lede + .lux-lede { margin-top: 16px; }
 .lux-lede > p { margin: 0; }
-.lux-about .lux-split { align-items: start; }
-.lux-about__head { position: sticky; top: calc(var(--lux-nav) + 24px); }
+.lux-about__stack { display: grid; gap: clamp(28px, 3.2cqi, 44px); justify-items: start; }
 .lux-about__eyebrow { display: inline-flex; margin: 0 0 18px; padding: 6px 14px; border: 1px solid var(--c-line); border-radius: 999px; font: 500 10px/1.3 var(--f-body); letter-spacing: 0.22em; text-transform: uppercase; color: var(--c-text-3); }
-.lux-goals { max-width: 44ch; }
-.lux-goals ul { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; counter-reset: lux-goal; font-size: clamp(17px, 1.3cqi, 19px); line-height: 1.45; letter-spacing: 0; }
+.lux-goals { max-width: 60ch; width: 100%; margin-top: 0; }
+.lux-goals ul { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; counter-reset: lux-goal; font-size: clamp(20px, 2cqi, 26px); line-height: 1.38; letter-spacing: -0.015em; color: var(--c-text); }
 .lux-goals p + ul { margin-top: 24px; }
-.lux-goals li { position: relative; padding: 18px 0 18px 58px; border-bottom: 1px solid var(--c-line); counter-increment: lux-goal; transition: transform 200ms var(--ease-out); }
+.lux-goals li { position: relative; padding: 22px 0 22px 48px; border-bottom: 1px solid var(--c-line); counter-increment: lux-goal; transition: transform 200ms var(--ease-out); }
 .lux-goals li:first-child { border-top: 1px solid var(--c-line); }
-.lux-goals li::before { content: counter(lux-goal, decimal-leading-zero); position: absolute; left: 0; top: 22px; font: 500 12px/1.4 var(--f-body); letter-spacing: 0.14em; color: var(--c-accent-text); transition: color 160ms ease; }
+.lux-goals li::before { content: counter(lux-goal); position: absolute; left: 0; top: 24px; font: 500 16px/1.35 var(--f-body); font-variant-numeric: tabular-nums; color: var(--c-accent-text); transition: color 160ms ease; }
 .lux-frame { overflow: clip; border-radius: var(--r-tile); background: var(--c-bg-sunken); }
 .lux-frame img { display: block; width: 100%; height: auto; }
 
@@ -195,7 +194,8 @@ html.vis .lux-seg__opt input:checked + span { border-radius: 999px; outline: 2px
 
 @media (max-width: 760px) {
   .lux-split, .lux-pair, .lux-voice, .lux-bento { grid-template-columns: 1fr; }
-  .lux-about__head { position: static; }
+  .lux-goals li { padding: 18px 0 18px 36px; }
+  .lux-goals li::before { top: 20px; }
   .lux-voice { grid-template-areas: "photo" "cap"; }
   .lux-join__head, .lux-join__cta { text-align: left; }
   .lux-join__head .lux-lede { margin-inline: 0; }
