@@ -14,7 +14,7 @@
 <h2>{{ calendar.title }}</h2>
 <a href="?month={{ calendar.next }}" data-calendar-month="next" aria-label="Следующий месяц">→</a>
 </header>
-{% if not items %}{{ empty('Ближайших событий пока нет' if calendar.current else 'В ' + calendar.within + ' событий нет', 'Анонсы публикуем в Telegram-канале клуба.', telegram_channel, 'Канал клуба в Telegram') }}{% else %}
+{% if not items %}{{ empty('Ближайших событий пока нет' if calendar.current else 'В ' + calendar.within + ' событий нет', 'Анонсы публикуем в Telegram-канале клуба, по вопросам пишите на почту.', telegram_channel, 'Канал клуба в Telegram', legal.operator.email) }}{% else %}
 <div class="site-calendar-grid">
 {% for label in ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'] %}
 <strong>{{ label }}</strong>
@@ -47,7 +47,7 @@
 </h2>{% endif %}
 <p>{{ event.location or format_labels.get(event.format,event.format) }}</p>
 <div class="site-prose site-rich">{{ event.description|rich_text }}</div>
-<p>Баллы за участие: {{ event.points }}</p>
+<p>Баллы за участие: {{ event.points }}{% if event.reg_url|safe_url %}. Начисляются по списку организатора.{% endif %}</p>
 <div class="site-actions">
 {% if event.past %}
 <span>Событие завершено</span>

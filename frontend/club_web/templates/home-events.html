@@ -1,5 +1,5 @@
 {% from 'macros.html' import text_or %}
-<section class="lux-section lux-meet" id="meetings" aria-labelledby="lux-meet-title">
+<section class="lux-section lux-meet{{ ' lux-section--compact' if not upcoming and not news }}" id="meetings" aria-labelledby="lux-meet-title">
 <div class="lux-wrap lux-split">
 <h2 class="lux-h2 lux-reveal" id="lux-meet-title">{% call text_or(section.title) %}События.{% endcall %}</h2>
 <div class="lux-reveal" style="--d:1">

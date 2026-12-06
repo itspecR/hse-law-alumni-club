@@ -49,8 +49,8 @@
 </section>
 {% endmacro %}
 {% macro text_or(value) %}{% if value %}{{ value }}{% else %}{{ caller() }}{% endif %}{% endmacro %}
-{% macro empty(title, text='', href='', label='') %}
-<div class="site-empty" role="status"><p class="site-empty__title">{{ title }}</p>{% if text %}<p>{{ text }}</p>{% endif %}{% if href %}<a class="foc lux-more" href="{{ href }}"{% if href.startswith('http') %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ label }} <span class="lux-more__arrow" aria-hidden="true">›</span></a>{% endif %}</div>
+{% macro empty(title, text='', href='', label='', email='') %}
+<div class="site-empty" role="status"><p class="site-empty__title">{{ title }}</p>{% if text %}<p>{{ text }}</p>{% endif %}{% if href or email %}<div class="site-empty__links">{% if href %}<a class="foc lux-more" href="{{ href }}"{% if href.startswith('http') %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ label }} <span class="lux-more__arrow" aria-hidden="true">›</span></a>{% endif %}{% if email %}<a class="foc lux-link" href="mailto:{{ email }}">{{ email }}</a>{% endif %}</div>{% endif %}</div>
 {% endmacro %}
 {% macro program_status(item) %}
 {% set start = (item|program_start or '')|date %}
