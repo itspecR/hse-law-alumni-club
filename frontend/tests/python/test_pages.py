@@ -2495,3 +2495,28 @@ async def test_office_login_points_alumni_to_cabinet():
     page = (await rendered("/admin", {})).text
     assert '<a href="/lk">Я выпускник: войти в кабинет</a>' in page
     assert '<p class="cabinet-gate__title">Панель <br>управления' in page
+
+
+@pytest.mark.parametrize(
+    ("path", "target"),
+    [
+        ("/me/orders", "/lk#orders"),
+        ("/me/ledger", "/lk#points"),
+        ("/me/events", "/lk#club-overview"),
+        ("/me/classmates", "/lk#community"),
+    ],
+)
+async def test_me_section_shortcuts_redirect_to_cabinet_tabs(path, target):
+    response = await rendered(path, {})
+    assert response.status_code == 302 and response.headers["location"] == target
+
+
+async def test_header_has_hidden_office_link_and_closed_phone_menu_keeps_member_link():
+    status, page = await home_with_campaign(httpx.Response(404, json={}), registration=False)
+    assert status == 200
+    header = page.split("<header", 1)[1].split("</header>", 1)[0]
+    assert 'href="/admin"' in header and "data-office-only" in header
+    menu = page.split('id="club-menu"', 1)[1].split("</nav>", 1)[0]
+    assert '<a href="/admin" data-office-only hidden>Панель управления</a>' in menu
+    assert '<a href="/lk" class="club-menu__login" data-member-link>Войти</a>' in menu
+    assert "data-guest-only" not in menu
