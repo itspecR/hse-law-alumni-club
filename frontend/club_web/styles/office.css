@@ -1,6 +1,9 @@
 .site-office { display:grid; grid-template-columns:252px minmax(0,1fr); min-height:100dvh; background:var(--c-bg-sunken); }
 .office-icon { flex:none; }
 .office-sidebar { position:sticky; top:0; height:100dvh; display:flex; flex-direction:column; min-width:0; background:var(--c-bg); border-right:1px solid var(--c-line); }
+@media(min-width:901px) {
+  html.vis .office-sidebar { height:max(280px, calc(100dvh / var(--vis-zoom, 1) - var(--vis-bar-h, 0px))); }
+}
 .office-brand-row { display:flex; align-items:center; gap:12px; padding:28px 20px 24px; }
 .office-brand { display:flex; align-items:center; gap:12px; min-width:0; color:var(--c-text); font-size:15px; font-weight:600; line-height:1.25; text-decoration:none; }
 .office-brand img { flex:none; border-radius:var(--r-sm); }
