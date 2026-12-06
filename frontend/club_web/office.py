@@ -189,7 +189,7 @@ SINGLE_CHOICES = {"program": "portfolio"}
 PEOPLE_CHOICES = {"people": "trainers"}
 ROLE_OPTIONS = tuple((role, label) for role, label, _ in PERSON_ROLES)
 READ_ONLY_SECTIONS = {"programs"}
-CREATE_DEFAULTS = {"promo-codes": {"per_person_limit": 1, "all_programs": True}}
+CREATE_DEFAULTS = {"promo-codes": {"per_person_limit": 1, "all_programs": True}, "news": {"status": "draft"}}
 SECTION_LABELS = {
     "news-sources": {
         "new": "Ожидает загрузки",

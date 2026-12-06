@@ -176,3 +176,37 @@ async def test_intensive_template_is_saved_as_hidden_draft(database_app):
     assert (listed["status"], listed["slug"], listed["invite_threshold"]) == ("draft", "intensive", 1500000)
     assert (len(listed["modules"]), len(listed["faq"]), listed["invite_body"]) == (7, 5, None)
     assert (page.status_code, home) == (404, {"campaign": None})
+
+
+def test_campaign_style_warnings_report_violations_without_blocking():
+    from club_api.modules.campaigns.admin import campaign_style_warnings
+
+    assert campaign_style_warnings(BODY) == []
+    warnings = campaign_style_warnings(
+        {
+            **BODY,
+            "lede": "Ещё один сбор — от учебного офиса факультета права Вышки.",
+            "steps": [{"title": "Шаг", "text": "Поддержка – клубу."}],
+        }
+    )
+    assert len(warnings) == 1
+    assert "буква «е» с точками" in warnings[0]
+    assert "длинное или среднее тире" in warnings[0]
+    assert "устаревшее название администрации" in warnings[0]
+    assert "устаревшее название факультета" in warnings[0]
+
+
+async def test_campaign_save_returns_style_warnings_and_still_saves(database_app):
+    app = database_app
+    _, editor = await account(app, "editor")
+    async with client_for(app) as client:
+        created = await client.post("/admin/campaigns", headers=editor, json={**BODY, "lede": "Сбор — на аудиторию."})
+        assert created.status_code == 200, created.text
+        created_json = created.json()
+        assert created_json["ok"] and created_json["id"] and created_json["warnings"]
+        patched = await client.patch(
+            "/admin/campaigns/" + created_json["id"],
+            headers=editor,
+            json={"lede": "Сбор на аудиторию."},
+        )
+        assert patched.status_code == 200 and "warnings" not in patched.json()
