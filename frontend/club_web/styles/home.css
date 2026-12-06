@@ -25,6 +25,7 @@
 .lux-home :is(a, button, label) { -webkit-tap-highlight-color: transparent; }
 .lux-wrap { width: min(var(--container), 100%); margin-inline: auto; padding-inline: var(--lux-gutter); }
 .lux-section { padding-block: clamp(88px, 9cqi, 136px); }
+.lux-section--compact { padding-block: clamp(40px, 4.5cqi, 64px); }
 .lux-h2 { margin: 0; font: 200 var(--lux-h2)/1.04 var(--f-display); letter-spacing: -0.04em; text-wrap: balance; }
 .lux-lede { margin: 20px 0 0; max-width: 36ch; font-size: var(--lux-lede); line-height: 1.4; letter-spacing: -0.015em; color: var(--c-text-3); text-wrap: pretty; }
 .lux-split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 48px; align-items: end; }
@@ -161,6 +162,7 @@ html.vis .lux-seg__opt input:checked + span { border-radius: 999px; outline: 2px
 .lux-eps a { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; color: inherit; text-decoration: none; }
 .lux-eps a span:last-child { color: var(--c-text-3); white-space: nowrap; }
 .lux-tile__end { margin-top: auto; }
+.lux-tile--compact .lux-tile__media { display: none; }
 
 .lux-last { text-align: center; }
 .lux-last__inner { display: grid; justify-items: center; }

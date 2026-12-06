@@ -1,4 +1,5 @@
 {% from 'macros.html' import text_or %}
+{% if registration_open %}
 <section class="lux-section lux-join" id="join-steps" aria-labelledby="lux-join-title">
 <div class="lux-wrap lux-join__head">
 <h2 class="lux-h2 lux-reveal" id="lux-join-title">{% call text_or(section.title or cta.title) %}Три шага, и вы в клубе.{% endcall %}</h2>
@@ -14,5 +15,6 @@
 <li class="lux-step" style="--i:2"><span class="lux-step__mark" aria-hidden="true"><span class="lux-step__num">03</span></span><h3>Кабинет</h3><p>Откроется доступ к&nbsp;личным достижениям, запись на&nbsp;события, раздел однокурсников и&nbsp;многое другое.</p></li>
 </ol>
 </div>
-{% if registration_open %}<div class="lux-wrap lux-join__cta lux-reveal"><a href="/join" class="foc lux-btn" data-member-link>{{ join_label }}</a></div>{% endif %}
+<div class="lux-wrap lux-join__cta lux-reveal"><a href="/join" class="foc lux-btn" data-member-link>{{ join_label }}</a></div>
 </section>
+{% endif %}

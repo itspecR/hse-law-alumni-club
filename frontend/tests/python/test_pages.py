@@ -242,7 +242,7 @@ CAMPAIGN_DONORS = {
 }
 ADMIN = {"authorization": "Bearer admin-test"}
 EDITOR = {"authorization": "Bearer editor-test"}
-GIVE_CLOSED = "Прием пожертвований на&nbsp;сайте пока не&nbsp;подключен."
+GIVE_CLOSED = "Прием пожертвований картой и&nbsp;переводом по&nbsp;реквизитам на&nbsp;сайте пока не&nbsp;подключен."
 ANALYTICS = {
     "pulse": {"joins": 2},
     "snapshot": {"alumni_count": 5, "alumni_verified": 4, "verified_ratio": 80},
@@ -2017,7 +2017,7 @@ async def test_home_without_campaign_stays_as_is(reply):
 
 async def test_closed_registration_leads_to_give_and_login():
     status, page = await home_with_campaign(httpx.Response(404, json={}), registration=False)
-    assert status == 200 and 'id="join-steps"' in page and 'href="/join"' not in page
+    assert status == 200 and 'id="join-steps"' not in page and 'href="/join"' not in page
     hero = page.split('<div class="lux-hero__acts">', 1)[1].split("</div>", 1)[0]
     assert '<a href="/give" class="foc lux-btn">Поддержать факультет</a>' in hero
     assert '<a href="/lk" class="foc club-header__cta club-header__cta--ghost" data-member-link>Войти</a>' in page
@@ -2383,7 +2383,9 @@ def section_order(page):
 
 
 async def test_home_without_saved_sections_keeps_code_order_and_hides_read():
-    page = (await rendered("/", {"/pages/home": (200, {"blocks": {}})})).text
+    page = (
+        await rendered("/", {"/pages/home": (200, {"blocks": {}}), "/auth/registration": (200, {"enabled": True})})
+    ).text
     assert section_order(page) == ["goals", "join", "trainings", "events", "people", "give"]
 
 
@@ -2407,7 +2409,15 @@ async def test_home_follows_saved_order_visibility_and_texts():
 
 async def test_home_section_texts_are_escaped():
     sections = [{"key": "join", "visible": True, "title": "<b>Шаги</b>", "lede": "<script>x</script>"}]
-    page = (await rendered("/", {"/pages/home": (200, {"blocks": {}, "sections": sections})})).text
+    page = (
+        await rendered(
+            "/",
+            {
+                "/pages/home": (200, {"blocks": {}, "sections": sections}),
+                "/auth/registration": (200, {"enabled": True}),
+            },
+        )
+    ).text
     assert "&lt;b&gt;Шаги&lt;/b&gt;" in page and "<script>x</script>" not in page
 
 
@@ -2520,3 +2530,118 @@ async def test_header_has_hidden_office_link_and_closed_phone_menu_keeps_member_
     assert '<a href="/admin" data-office-only hidden>Панель управления</a>' in menu
     assert '<a href="/lk" class="club-menu__login" data-member-link>Войти</a>' in menu
     assert "data-guest-only" not in menu
+
+
+async def test_empty_home_sections_use_compact_classes():
+    routes = {
+        "/pages/home": (
+            200,
+            {
+                "blocks": {},
+                "sections": [
+                    {"key": "trainings", "visible": True},
+                    {"key": "events", "visible": True},
+                    {"key": "read", "visible": True},
+                ],
+            },
+        ),
+        "/portfolio": (200, []),
+        "/events": (200, []),
+        "/news": (200, []),
+        "/podcasts": (200, {"items": []}),
+        "/programs": (200, []),
+    }
+    page = (await rendered("/", routes)).text
+    assert 'class="lux-section lux-portfolio lux-section--compact"' in page
+    assert 'class="lux-section lux-meet lux-section--compact"' in page
+    assert 'class="lux-section lux-read lux-section--compact"' in page
+    assert "lux-tile lux-law lux-tile--compact" in page
+    assert "lux-tile lux-pod lux-tile--compact" in page
+
+
+async def test_empty_states_include_telegram_and_email():
+    for path in ("/news", "/portfolio", "/events", "/podcasts", "/merch"):
+        page = (
+            await rendered(
+                path,
+                {
+                    "/news": (200, []),
+                    "/portfolio": (200, []),
+                    "/events": (200, []),
+                    "/podcasts": (200, {"items": []}),
+                    "/products": (200, []),
+                },
+            )
+        ).text
+        assert "https://t.me/AlumniLawHSE" in page, path
+        assert 'href="mailto:club@pravohse.ru"' in page, path
+
+
+async def test_give_mentions_bank_transfer_by_requisites():
+    enabled = (
+        await rendered(
+            "/give",
+            {
+                "/donations/config": (
+                    200,
+                    {"enabled": True, "card": True, "transfer": True, "min": 10000, "max": 50000000},
+                )
+            },
+        )
+    ).text
+    disabled = (
+        await rendered(
+            "/give",
+            {
+                "/donations/config": (
+                    200,
+                    {"enabled": False, "card": False, "transfer": False, "min": 10000, "max": 50000000},
+                )
+            },
+        )
+    ).text
+    assert "Перевод по реквизитам" in plain(enabled.replace("&nbsp;", " "))
+    assert "переводом по реквизитам" in plain(disabled.replace("&nbsp;", " "))
+
+
+async def test_support_form_warns_about_unrecoverable_code_before_submit():
+    page = (
+        await rendered("/support", {"/support/config": (200, {"enabled": True, "version": "1", "consent": "Текст"})})
+    ).text
+    form = page.split("data-support-create", 1)[1].split("</form>", 1)[0]
+    assert "восстановить код нельзя" in form
+
+
+async def test_profile_delete_explains_loss_of_access_to_orders_and_points():
+    me = {
+        "alumni": {
+            "id": "a-1",
+            "fio": "Иван Иванов",
+            "cohort": 2020,
+            "verification_status": "verified",
+            "contacts": {},
+            "interests": [],
+        },
+        "level": {"level": "alumni", "level_title": "Выпускник", "points": 10, "discount": 10},
+        "achievements": [],
+    }
+    page = (await rendered("/lk/profile", {"/me": (200, me)}, headers={"authorization": "Bearer member-qa"})).text
+    assert "доступ к заявкам и баллам пропадет" in page
+    assert "останутся в учете клуба без ваших личных данных" in page
+
+
+async def test_external_registration_event_explains_organizer_list_points():
+    event = {
+        "id": "ev-ext",
+        "slug": "ext-conf",
+        "title": "Внешняя конференция",
+        "starts_at": "2027-05-10T10:00:00Z",
+        "format": "offline",
+        "location": "Москва",
+        "description": "Описание",
+        "points": 50,
+        "reg_url": "https://example.org/register",
+        "status": "published",
+    }
+    page = (await rendered("/events/ext-conf", {"/events": (200, [event])})).text
+    assert "Баллы за участие: 50. Начисляются по списку организатора." in page
