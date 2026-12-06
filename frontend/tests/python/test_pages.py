@@ -2383,7 +2383,9 @@ def section_order(page):
 
 
 async def test_home_without_saved_sections_keeps_code_order_and_hides_read():
-    page = (await rendered("/", {"/pages/home": (200, {"blocks": {}}), "/auth/registration": (200, {"enabled": True})})).text
+    page = (
+        await rendered("/", {"/pages/home": (200, {"blocks": {}}), "/auth/registration": (200, {"enabled": True})})
+    ).text
     assert section_order(page) == ["goals", "join", "trainings", "events", "people", "give"]
 
 
@@ -2410,7 +2412,10 @@ async def test_home_section_texts_are_escaped():
     page = (
         await rendered(
             "/",
-            {"/pages/home": (200, {"blocks": {}, "sections": sections}), "/auth/registration": (200, {"enabled": True})},
+            {
+                "/pages/home": (200, {"blocks": {}, "sections": sections}),
+                "/auth/registration": (200, {"enabled": True}),
+            },
         )
     ).text
     assert "&lt;b&gt;Шаги&lt;/b&gt;" in page and "<script>x</script>" not in page
@@ -2556,27 +2561,67 @@ async def test_empty_home_sections_use_compact_classes():
 
 async def test_empty_states_include_telegram_and_email():
     for path in ("/news", "/portfolio", "/events", "/podcasts", "/merch"):
-        page = (await rendered(path, {"/news": (200, []), "/portfolio": (200, []), "/events": (200, []), "/podcasts": (200, {"items": []}), "/products": (200, [])})).text
+        page = (
+            await rendered(
+                path,
+                {
+                    "/news": (200, []),
+                    "/portfolio": (200, []),
+                    "/events": (200, []),
+                    "/podcasts": (200, {"items": []}),
+                    "/products": (200, []),
+                },
+            )
+        ).text
         assert "https://t.me/AlumniLawHSE" in page, path
         assert 'href="mailto:club@pravohse.ru"' in page, path
 
 
 async def test_give_mentions_bank_transfer_by_requisites():
-    enabled = (await rendered("/give", {"/donations/config": (200, {"enabled": True, "card": True, "transfer": True, "min": 10000, "max": 50000000})})).text
-    disabled = (await rendered("/give", {"/donations/config": (200, {"enabled": False, "card": False, "transfer": False, "min": 10000, "max": 50000000})})).text
+    enabled = (
+        await rendered(
+            "/give",
+            {
+                "/donations/config": (
+                    200,
+                    {"enabled": True, "card": True, "transfer": True, "min": 10000, "max": 50000000},
+                )
+            },
+        )
+    ).text
+    disabled = (
+        await rendered(
+            "/give",
+            {
+                "/donations/config": (
+                    200,
+                    {"enabled": False, "card": False, "transfer": False, "min": 10000, "max": 50000000},
+                )
+            },
+        )
+    ).text
     assert "Перевод по реквизитам" in plain(enabled.replace("&nbsp;", " "))
     assert "переводом по реквизитам" in plain(disabled.replace("&nbsp;", " "))
 
 
 async def test_support_form_warns_about_unrecoverable_code_before_submit():
-    page = (await rendered("/support", {"/support/config": (200, {"enabled": True, "version": "1", "consent": "Текст"})})).text
+    page = (
+        await rendered("/support", {"/support/config": (200, {"enabled": True, "version": "1", "consent": "Текст"})})
+    ).text
     form = page.split("data-support-create", 1)[1].split("</form>", 1)[0]
     assert "восстановить код нельзя" in form
 
 
 async def test_profile_delete_explains_loss_of_access_to_orders_and_points():
     me = {
-        "alumni": {"id": "a-1", "fio": "Иван Иванов", "cohort": 2020, "verification_status": "verified", "contacts": {}, "interests": []},
+        "alumni": {
+            "id": "a-1",
+            "fio": "Иван Иванов",
+            "cohort": 2020,
+            "verification_status": "verified",
+            "contacts": {},
+            "interests": [],
+        },
         "level": {"level": "alumni", "level_title": "Выпускник", "points": 10, "discount": 10},
         "achievements": [],
     }
