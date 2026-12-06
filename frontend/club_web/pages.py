@@ -80,7 +80,7 @@ PUBLIC_PAGES = {
     "/documents": ("legal/documents.html", "Документы"),
     "/about": ("about.html", "О клубе"),
     "/requisites": ("legal/requisites.html", "Реквизиты"),
-    "/give": ("give.html", "Поддержать факультет"),
+    "/give": ("give.html", "Внести вклад в развитие факультета"),
     "/give/thanks": ("give-thanks.html", "Спасибо за поддержку"),
     "/support": ("support.html", "Поддержка клуба"),
     "/support/consent": ("legal/support.html", "Согласие на обработку данных"),
