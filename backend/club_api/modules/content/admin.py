@@ -81,7 +81,7 @@ class ProductBody(Body):
     description: str | None = None
     variants_json: list[Variant] | None = None
     images: list[str] | None = None
-    status: Literal["draft", "published", "archived"] = "draft"
+    status: Literal["draft", "published", "archived"] = "published"
 
 
 async def write_content(state, table, data, *, id=None, connection=None):
