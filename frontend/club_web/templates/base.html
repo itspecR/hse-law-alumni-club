@@ -101,6 +101,7 @@
 </span>
 </a>
 </div>
+<a href="/admin" class="foc club-caps club-header__link" aria-label="Панель управления" data-office-only hidden>Панель</a>
 <a href="/give" class="foc club-header__give" aria-label="Поддержать факультет" {% if path=='/give' %}aria-current="page"{% endif %}>Поддержать</a>
 <div class="club-header__join">
 {% if registration_open %}<a href="/join" class="foc club-header__cta" data-member-link>Вступить</a>
@@ -117,9 +118,10 @@
 <a href="/saved">Сохраненное</a>
 <a href="/cart">Корзина</a>
 <button data-action="vision">Версия для слабовидящих</button>
+<a href="/admin" data-office-only hidden>Панель управления</a>
 <a href="/give" class="club-menu__give">Поддержать факультет</a>
 {% if registration_open %}<a href="/join" data-member-link>Вступить в клуб</a>
-{% endif %}<a href="/lk" data-guest-only>Войти</a>
+<a href="/lk" data-guest-only>Войти</a>{% else %}<a href="/lk" class="club-menu__login" data-member-link>Войти</a>{% endif %}
 </nav>
 </header>
 {% endif %}
