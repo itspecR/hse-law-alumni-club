@@ -3,7 +3,7 @@ import pytest
 from pydantic import ValidationError
 from test_community_integration import account
 
-from club_api.modules.content.admin import NewsBody
+from club_api.modules.content.admin import NewsBody, ProductBody
 
 NEWS = {"title": "Встреча выпускников", "body": "Текст новости"}
 
@@ -18,6 +18,8 @@ def test_news_time_without_zone_is_moscow_and_empty_time_is_skipped():
 def test_news_defaults_to_draft_club_news():
     body = NewsBody.model_validate(NEWS)
     assert (body.origin, body.status, body.cover, body.source_url) == ("club", "draft", None, None)
+    product = ProductBody.model_validate({"title": "Толстовка", "category": "Одежда", "price": 100000})
+    assert product.status == "published"
 
 
 @pytest.mark.parametrize(

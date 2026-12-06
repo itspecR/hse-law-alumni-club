@@ -4942,13 +4942,15 @@ def test_campaign_editor_shows_text_style_warning_after_save(page, site):
     page.add_init_script("localStorage.setItem('club_admin_token','admin-qa');")
     page.route(
         "**/api/admin/campaigns/camp-1",
-        lambda route: route.fulfill(
-            status=200,
-            content_type="application/json",
-            body='{"ok":true,"warnings":["Сбор сохранен, но в текстах есть нарушения правила «Тексты»: длинное или среднее тире."]}',
-        )
-        if route.request.method == "PATCH"
-        else route.continue_(),
+        lambda route: (
+            route.fulfill(
+                status=200,
+                content_type="application/json",
+                body='{"ok":true,"warnings":["Сбор сохранен, но в текстах есть нарушения правила «Тексты»: длинное или среднее тире."]}',
+            )
+            if route.request.method == "PATCH"
+            else route.continue_()
+        ),
     )
     page.goto("/admin/campaigns?id=camp-1")
     active_block = page.locator(".program-editor__nav a[aria-current]").first
