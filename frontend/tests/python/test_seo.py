@@ -468,7 +468,7 @@ async def test_tab_titles_follow_one_order():
         podcasts = (await client.get("/podcasts")).text
         give = (await client.get("/give")).text
     assert "<title>Подкасты - Клуб выпускников факультета права НИУ ВШЭ</title>" in podcasts
-    assert "<title>Поддержать факультет - Клуб выпускников факультета права НИУ ВШЭ</title>" in give
+    assert "<title>Внести вклад в развитие факультета - Клуб выпускников факультета права НИУ ВШЭ</title>" in give
 
 
 def test_heading_drops_trailing_dot():
