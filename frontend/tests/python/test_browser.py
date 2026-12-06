@@ -4836,3 +4836,63 @@ def test_office_arranges_home_sections(page, site, width):
     }
     assert sections[2] == {"key": "campaign", "visible": True}
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+
+@pytest.mark.parametrize(
+    ("path", "section_id"),
+    [
+        ("/me/orders", "orders"),
+        ("/me/ledger", "points"),
+        ("/me/events", "club-overview"),
+        ("/me/classmates", "community"),
+    ],
+)
+def test_me_shortcuts_open_matching_cabinet_tab(chromium, site, path, section_id):
+    context, page = header_page(
+        chromium, site, {"width": 1440, "height": 900}, "localStorage.setItem('club_token','member-qa');"
+    )
+    page.goto(path)
+    expect(page).to_have_url(re.compile(rf"/lk#{section_id}$"))
+    expect(page.locator(f"#{section_id}")).to_be_visible()
+    expect(page.locator(f'.cabinet-tabs a[href="#{section_id}"]')).to_have_attribute("aria-current", "true")
+    context.close()
+
+
+def test_staff_sees_office_link_in_header_and_phone_menu(chromium, site):
+    context, page = header_page(chromium, site, {"width": 1440, "height": 900})
+    expect(page.locator(".club-header__nav [data-office-only]")).to_be_hidden()
+    context.close()
+
+    context, page = header_page(
+        chromium, site, {"width": 1440, "height": 900}, "localStorage.setItem('club_admin_token','admin-qa');"
+    )
+    office_link = page.locator(".club-header__nav [data-office-only]")
+    expect(office_link).to_be_visible()
+    expect(office_link).to_have_attribute("href", "/admin")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    context.close()
+
+    context, page = header_page(
+        chromium, site, {"width": 390, "height": 844}, "localStorage.setItem('club_admin_token','admin-qa');"
+    )
+    page.locator(".club-header__burger").click()
+    phone_link = page.locator("#club-menu [data-office-only]")
+    expect(phone_link).to_be_visible()
+    expect(phone_link).to_have_attribute("href", "/admin")
+    context.close()
+
+
+def test_closed_registration_phone_menu_shows_cabinet_for_member(chromium, site):
+    site[1]["/auth/registration"] = {"enabled": False}
+    context = chromium.new_context(base_url=site[0], viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    context.add_init_script(
+        "localStorage.setItem('club_cookie_consent','essential');localStorage.setItem('club_token','member-qa');"
+    )
+    page = context.new_page()
+    page.goto("/news")
+    page.locator(".club-header__burger").click()
+    member_link = page.locator("#club-menu [data-member-link]")
+    expect(member_link).to_be_visible()
+    expect(member_link).to_have_text("Кабинет")
+    expect(member_link).to_have_attribute("href", "/lk")
+    context.close()
