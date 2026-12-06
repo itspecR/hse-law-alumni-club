@@ -546,7 +546,7 @@ async def test_home_four_word_slogan_surrounds_centered_themis():
         if request.url.path == "/pages/home":
             return httpx.Response(
                 200,
-                json={"blocks": {"hero": {"title_pre": "Объединяем людей сохраняем традиции"}}},
+                json={"blocks": {"hero": {"title_pre": "Объединяем людей Сохраняем традиции"}}},
             )
         return httpx.Response(200, json=[])
 
@@ -559,7 +559,7 @@ async def test_home_four_word_slogan_surrounds_centered_themis():
     title = page.split('<h1 class="lux-hero__title"', 1)[1].split("</h1>", 1)[0]
     left, right = title.split('<span class="lux-hero__word lux-hero__word--r">', 1)
     assert re.findall(r'lux-hero__line"><span[^>]*>([^<]+)', left) == ["Объединяем", "людей"]
-    assert re.findall(r'lux-hero__line"><span[^>]*>([^<]+)', right) == ["сохраняем", "традиции"]
+    assert re.findall(r'lux-hero__line"><span[^>]*>([^<]+)', right) == ["Сохраняем", "традиции"]
 
 
 async def test_home_three_word_slogan_keeps_single_side():
@@ -599,12 +599,14 @@ async def test_home_uses_only_sourced_photos(browser_client):
     assert photos == {"graduates", "meeting", "conversation", "voice"}
 
 
-HERO_SUBTITLE = "Встречи выпускников, тренинги и обучающие программы, события клуба."
+HERO_SUBTITLE = "Вышка остается с вами после выпуска. Сообщество факультета права на всю жизнь."
 
 
 async def test_home_texts_follow_glossary(browser_client, dpo):
     page = (await browser_client.get("/")).text
-    assert '<a href="/portfolio" class="foc lux-more">Дополнительное образование <span' in page
+    assert 'class="lux-hero__acts"' not in page
+    foot = page.split('<div class="lux-hero__foot">', 1)[1].split("</div>", 1)[0]
+    assert '<p class="lux-hero__club">Клуб выпускников факультета права НИУ&nbsp;ВШЭ</p>' in foot
     assert '<a href="/events" class="foc lux-more">Все события' in page
     assert HERO_SUBTITLE in page.split('<p class="lux-hero__lede">')[1].split("</p>")[0]
     assert '<p class="lux-hero__next" aria-hidden="true">' + HERO_SUBTITLE + "</p>" in page
@@ -1547,8 +1549,13 @@ def test_portfolio_price_without_amount_is_pending():
     assert (price_or_pending(0), price_or_pending(3900000)) == ("Стоимость уточняется", "39\u00a0000 ₽")
 
 
-async def test_portfolio_leads_the_navigation():
-    assert NAV[0] == ("/portfolio", "Дополнительное образование")
+async def test_about_events_news_lead_the_navigation():
+    assert NAV[:4] == [
+        ("/about", "О клубе"),
+        ("/events", "События"),
+        ("/news", "Новости"),
+        ("/portfolio", "Дополнительное образование"),
+    ]
 
 
 async def profile_page(profile):
@@ -2018,14 +2025,13 @@ async def test_home_without_campaign_stays_as_is(reply):
 async def test_closed_registration_leads_to_give_and_login():
     status, page = await home_with_campaign(httpx.Response(404, json={}), registration=False)
     assert status == 200 and 'id="join-steps"' not in page and 'href="/join"' not in page
-    hero = page.split('<div class="lux-hero__acts">', 1)[1].split("</div>", 1)[0]
-    assert '<a href="/give" class="foc lux-btn">Поддержать факультет</a>' in hero
+    assert 'class="lux-hero__acts"' not in page
     assert '<a href="/lk" class="foc club-header__cta club-header__cta--ghost" data-member-link>Войти</a>' in page
 
 
 async def test_open_registration_keeps_join_buttons():
     status, page = await home_with_campaign(httpx.Response(404, json={}))
-    assert status == 200 and 'id="join-steps"' in page
+    assert status == 200 and 'id="join-steps"' in page and 'class="lux-hero__acts"' not in page
     assert '<a href="/join" class="foc club-header__cta" data-member-link>Вступить</a>' in page
 
 
