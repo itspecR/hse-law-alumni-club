@@ -49,9 +49,9 @@
 <button class="foc lux-btn give-submit" data-give-submit{% if not donation.enabled %} disabled{% endif %}>Пожертвовать <span data-give-label>{{ give_chosen|rub }}</span></button>
 {% if donation.enabled %}
 <p class="give-hint give-hint--center" data-give-hint="card"{% if give_method != 'card' %} hidden{% endif %}>Оплата на&nbsp;странице ЮKassa. Клуб не&nbsp;получает и&nbsp;не&nbsp;хранит данные карты.</p>
-<p class="give-hint give-hint--center" data-give-hint="transfer"{% if give_method != 'transfer' %} hidden{% endif %}>Покажем QR-код для приложения банка и&nbsp;пришлем реквизиты на&nbsp;почту.</p>
+<p class="give-hint give-hint--center" data-give-hint="transfer"{% if give_method != 'transfer' %} hidden{% endif %}>Перевод по&nbsp;реквизитам: покажем QR-код для приложения банка и&nbsp;пришлем реквизиты на&nbsp;почту.</p>
 {% elif not load_errors.donation %}
-<p class="give-status" role="status">Прием пожертвований на&nbsp;сайте пока не&nbsp;подключен.</p>
+<p class="give-status" role="status">Прием пожертвований картой и&nbsp;переводом по&nbsp;реквизитам на&nbsp;сайте пока не&nbsp;подключен.</p>
 {% endif %}
 <p class="give-status" role="alert" data-error hidden></p>
 </div>
