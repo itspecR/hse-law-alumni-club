@@ -142,6 +142,7 @@ async def test_office_news_form_has_all_fields_and_formatting_hint(client):
     assert names == ["title", "published_at", "excerpt", "body", "cover", "origin", "source_url", "status"]
     assert 'data-format="h3" aria-label="Подзаголовок"' in create and "номер файла из «Медиа»" in create
     assert '<option value="archived" >Снята с публикации</option>' in create
+    assert '<option value="draft" selected>Черновик</option>' in create
     assert '<option value="faculty" >Факультет права</option>' in create
     assert '<select name="origin" aria-label="Откуда">' in page
     assert page.count("Открыть на сайте") == 1 and 'href="/news/faculty-one"' in page

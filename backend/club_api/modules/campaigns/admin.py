@@ -1,3 +1,4 @@
+import re
 from typing import Annotated, Literal
 
 from pydantic import Field, field_validator
@@ -210,6 +211,35 @@ class CampaignLinks(TrainerLinks):
         ]
 
 
+STYLE_SKIP_FIELDS = frozenset(("slug", "status", "cover", "trainer_ids", "trainer_roles"))
+STYLE_RULES = (
+    (re.compile(r"[ёЁ]"), "буква «е» с точками"),
+    (re.compile(r"[–—]"), "длинное или среднее тире"),
+    (re.compile(r"учебн\w*(?:\s|&nbsp;)+офис", re.IGNORECASE), "устаревшее название администрации"),
+    (re.compile(r"факультета(?:\s|&nbsp;)+права(?:\s|&nbsp;)+Вышки", re.IGNORECASE), "устаревшее название факультета"),
+)
+
+
+def campaign_strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, list):
+        for item in value:
+            yield from campaign_strings(item)
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if key not in STYLE_SKIP_FIELDS:
+                yield from campaign_strings(item)
+
+
+def campaign_style_warnings(data):
+    texts = list(campaign_strings(data))
+    found = [label for pattern, label in STYLE_RULES if any(pattern.search(text) for text in texts)]
+    if not found:
+        return []
+    return ["Сбор сохранен, но в текстах есть нарушения правила «Тексты»: " + ", ".join(found) + "."]
+
+
 urlpatterns = content_crud(
     "/admin/campaigns",
     CAMPAIGN_TABLE,
@@ -219,4 +249,5 @@ urlpatterns = content_crud(
     sort=("-created_at", "slug"),
     fields=CAMPAIGN_FIELDS,
     subject="campaign",
+    check=campaign_style_warnings,
 )

@@ -16,6 +16,7 @@
 <div class="program-editor__save">
 <p class="program-editor__state" data-program-state aria-live="polite">{{ 'Изменений нет' if program.id else 'Сбор еще не создан' }}</p>
 <button class="site-primary">{{ 'Сохранить' if program.id else 'Создать сбор' }}</button>
+<p class="lux-warning" role="status" data-style-warning hidden></p>
 <p role="alert" data-error hidden></p>
 </div>
 {% if program.status=='published' and program.slug %}<a class="program-editor__site" href="/give/{{ program.slug }}" target="_blank" rel="noopener noreferrer">Открыть на сайте ↗</a>{% endif %}
