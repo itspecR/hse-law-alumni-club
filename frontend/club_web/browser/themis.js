@@ -1,4 +1,4 @@
-const SOURCE = [130, 0, 930, 1360];
+const SOURCE = [0, 0, 700, 1024];
 const LOOP_SECONDS = 12;
 const MAX_PIXEL_RATIO = 2;
 const IDLE_TIMEOUT = 2000;
@@ -15,11 +15,11 @@ const BLADE_TINT = "vec3(.55,.78,.90)";
 const BLADE_SHINE = ".40";
 const PARTS = [
   [BODY, SOURCE[0], SOURCE[1], SOURCE[0] + SOURCE[2], SOURCE[1] + SOURCE[3]],
-  [1, 814, 534, 861, 580],
-  [BEAM, 710, 580, 960, 618],
-  [LEFT_PAN, 667, 618, 804, 814],
-  [RIGHT_PAN, 871, 618, 1009, 814],
-  [BEAM, 814, 618, 861, 643],
+  [1, 514, 404, 550, 434],
+  [BEAM, 436, 434, 628, 464],
+  [LEFT_PAN, 402, 464, 509, 604],
+  [RIGHT_PAN, 554, 464, 660, 604],
+  [BEAM, 514, 464, 550, 481],
 ];
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 const running = new Map();
@@ -27,20 +27,20 @@ const running = new Map();
 const VERTEX = `attribute vec2 aPos;uniform mediump float uTime;uniform mediump int uPart;varying vec2 vUV;
 const float PI=3.14159265359;
 vec2 turn(vec2 p,vec2 c,float a){float s=sin(a),co=cos(a);p-=c;return c+vec2(co*p.x-s*p.y,s*p.x+co*p.y);}
-void main(){vec2 p=aPos;vUV=(aPos-${ORIGIN})/${SIZE};float q=uTime*2.*PI/${LOOP_SECONDS}.;float breath=sin(3.*q);float sway=sin(q);float envelope=.55+.45*pow(sin(q*.5),2.);float beam=.095*envelope*sin(3.*q);vec2 hub=vec2(837.,602.);
+void main(){vec2 p=aPos;vUV=(aPos-${ORIGIN})/${SIZE};float q=uTime*2.*PI/${LOOP_SECONDS}.;float breath=sin(3.*q);float sway=sin(q);float envelope=.55+.45*pow(sin(q*.5),2.);float beam=.095*envelope*sin(3.*q);vec2 hub=vec2(532.,450.);
 if(uPart==${BODY}){
-float torso=exp(-pow((p.x-535.)/145.,4.)-pow((p.y-365.)/170.,4.));
-p.x+=(p.x-535.)*.0025*breath*torso;p.y-=2.8*breath*torso;
-float upper=exp(-pow((p.x-545.)/145.,4.))*(1.-smoothstep(330.,1180.,p.y));
-p.x+=5.*sway*upper;
-float head=exp(-pow((p.x-550.)/110.,4.)-pow((p.y-135.)/130.,4.));
-p=turn(p,vec2(550.,235.),.022*(1.-cos(q))*head);
-float cloth=exp(-pow((p.x-560.)/185.,6.))*smoothstep(520.,1000.,p.y)*(1.-smoothstep(1220.,1310.,p.y));
-p.x+=8.*sin(2.*q-(p.y-550.)*.003)*cloth;p.y+=.65*sin(2.*q)*cloth;
-float hair=exp(-pow((p.y-208.)/70.,4.))*(exp(-pow((p.x-474.)/25.,2.))+exp(-pow((p.x-614.)/22.,2.)));
-p.x+=1.2*sin(2.*q-.6)*hair;
+float torso=exp(-pow((p.x-305.)/109.,4.)-pow((p.y-275.)/128.,4.));
+p.x+=(p.x-305.)*.0025*breath*torso;p.y-=2.1*breath*torso;
+float upper=exp(-pow((p.x-312.)/109.,4.))*(1.-smoothstep(248.,888.,p.y));
+p.x+=3.8*sway*upper;
+float head=exp(-pow((p.x-310.)/83.,4.)-pow((p.y-95.)/98.,4.));
+p=turn(p,vec2(310.,175.),.022*(1.-cos(q))*head);
+float cloth=exp(-pow((p.x-324.)/139.,6.))*smoothstep(392.,753.,p.y)*(1.-smoothstep(900.,970.,p.y));
+p.x+=6.*sin(2.*q-(p.y-414.)*.004)*cloth;p.y+=.5*sin(2.*q)*cloth;
+float hair=exp(-pow((p.y-152.)/53.,4.))*(exp(-pow((p.x-260.)/19.,2.))+exp(-pow((p.x-358.)/17.,2.)));
+p.x+=.9*sin(2.*q-.6)*hair;
 }else if(uPart==${BEAM}){p=turn(p,hub,beam);}else if(uPart==${LEFT_PAN}||uPart==${RIGHT_PAN}){
-vec2 anchor=uPart==${LEFT_PAN}?vec2(735.,618.):vec2(939.,618.);
+vec2 anchor=uPart==${LEFT_PAN}?vec2(455.,464.):vec2(608.,464.);
 float swing=.10*envelope*sin(4.*q+(uPart==${LEFT_PAN}?0.:.55));
 p=turn(p,anchor,swing);p+=turn(anchor,hub,beam)-anchor;
 }
@@ -48,12 +48,12 @@ vec2 c=(p-${ORIGIN})/${SIZE};gl_Position=vec4(c.x*2.-1.,1.-c.y*2.,0.,1.);}`;
 
 const FRAGMENT = `precision mediump float;uniform sampler2D uImage;uniform float uTime;uniform int uPart;varying vec2 vUV;
 void main(){vec4 col=texture2D(uImage,vUV);vec2 p=${ORIGIN}+vUV*${SIZE};
-if(uPart==${BODY}){if(p.x>667.&&p.x<1009.&&p.y>534.&&p.y<814.)col=vec4(0.);
-float scan=590.+800.*fract(uTime/${LOOP_SECONDS / 2}.);
-float shine=exp(-pow((p.y-scan)/52.,2.));
-float taper=clamp((1276.-p.y)/112.,0.,1.);
-float left=mix(279.,257.,taper),right=mix(279.,302.,taper);
-float blade=smoothstep(left,left+2.,p.x)*(1.-smoothstep(right-2.,right,p.x))*smoothstep(678.,697.,p.y)*(1.-smoothstep(1265.,1276.,p.y));
+if(uPart==${BODY}){if(p.x>402.&&p.x<660.&&p.y>404.&&p.y<604.)col=vec4(0.);
+float scan=445.+600.*fract(uTime/${LOOP_SECONDS / 2}.);
+float shine=exp(-pow((p.y-scan)/39.,2.));
+float taper=clamp((965.-p.y)/84.,0.,1.);
+float left=mix(113.,95.,taper),right=mix(113.,132.,taper);
+float blade=smoothstep(left,left+2.,p.x)*(1.-smoothstep(right-2.,right,p.x))*smoothstep(506.,522.,p.y)*(1.-smoothstep(956.,965.,p.y));
 col.rgb+=(col.a-col.rgb)*${BLADE_TINT}*shine*blade*${BLADE_SHINE};}
 gl_FragColor=col;}`;
 
