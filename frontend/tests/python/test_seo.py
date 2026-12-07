@@ -212,7 +212,8 @@ async def test_llms_file_describes_the_club_and_its_sections():
         response = await client.get("/llms.txt")
     assert response.status_code == 200 and response.headers["content-type"] == "text/plain; charset=utf-8"
     text = response.text
-    assert text.startswith("# " + SITE_NAME + "\n") and PAGES["/"][1] in text
+    assert text.splitlines()[:1] == ["# " + SITE_NAME]
+    assert PAGES["/"][1] in text
     for path in ("/join", "/portfolio", "/events", "/news", "/podcasts", "/merch", "/give", "/support", "/documents"):
         assert "](https://pravohse.ru" + path + ")" in text
     assert "ДПО" not in text
