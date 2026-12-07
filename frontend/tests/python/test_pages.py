@@ -1486,13 +1486,21 @@ def webp_canvas(path):
 
 def test_themis_poster_matches_animation_frame():
     package = Path(club_web.__file__).parent
+    script = (package / "browser/themis.js").read_text()
+    template = (package / "templates/themis.html").read_text()
     width, height, flags = webp_canvas(PUBLIC / "assets/themis-alive.webp")
-    source = re.search(r"const SOURCE = \[\d+, \d+, (\d+), (\d+)\]", (package / "browser/themis.js").read_text())
+    source = re.search(r"const SOURCE = \[(\d+), (\d+), (\d+), (\d+)\]", script)
     ratio = re.search(r"--themis-ratio: (\d+) / (\d+)", (package / "styles/themis.css").read_text())
-    assert f'width="{width}" height="{height}"' in (package / "templates/themis.html").read_text()
-    assert tuple(map(int, source.groups())) == tuple(map(int, ratio.groups())) == (width, height)
+    origin_x, origin_y, src_w, src_h = map(int, source.groups())
+    assert f'width="{width}" height="{height}"' in template
+    assert (src_w, src_h) == tuple(map(int, ratio.groups())) == (width, height)
     assert flags & WEBP_ALPHA_FLAG and not flags & WEBP_METADATA_FLAGS
+    parts = [tuple(map(int, match.groups())) for match in re.finditer(r"\[\w+, (\d+), (\d+), (\d+), (\d+)\]", script)]
+    assert len(parts) == 5
+    for x0, y0, x1, y1 in parts:
+        assert origin_x <= x0 < x1 <= origin_x + src_w and origin_y <= y0 < y1 <= origin_y + src_h
     small_width, small_height, small_flags = webp_canvas(PUBLIC / "assets/themis-alive-480.webp")
+    assert f'width="{small_width}" height="{small_height}"' in template
     assert abs(small_width / small_height - width / height) < 0.002
     assert small_flags & WEBP_ALPHA_FLAG and not small_flags & WEBP_METADATA_FLAGS
 
