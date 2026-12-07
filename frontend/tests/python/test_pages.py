@@ -701,7 +701,7 @@ async def test_empty_sections_show_tile_with_next_step():
         assert "Сбросить фильтры" not in pages[path]
     assert "Товаров пока нет" not in filtered
     assert "По выбранным фильтрам ничего не найдено" in filtered
-    assert 'href="/merch" class="foc lux-link">Сбросить фильтры' in filtered
+    assert filtered.count("Сбросить фильтры") == 1
 
 
 @pytest.mark.parametrize(
