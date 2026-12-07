@@ -684,6 +684,7 @@ async def test_empty_sections_show_tile_with_next_step():
                 path: (await client.get(path)).text
                 for path in ("/portfolio", "/news", "/podcasts", "/events", "/merch")
             }
+            filtered = (await client.get("/merch?q=missing")).text
     assert '<p class="site-empty__title">Программ пока нет</p>' in pages["/portfolio"]
     assert (
         'href="https://t.me/AlumniLawHSE" target="_blank" rel="noopener noreferrer">Канал клуба в Telegram'
@@ -695,6 +696,12 @@ async def test_empty_sections_show_tile_with_next_step():
     assert "site-calendar-grid" not in pages["/events"]
     assert '<p class="site-empty__title">Товаров пока нет</p>' in pages["/merch"]
     assert 'class="site-filters"' not in pages["/merch"] and "Найдено:" not in pages["/merch"]
+    for path in ("/merch", "/portfolio"):
+        assert "По выбранным фильтрам ничего не найдено" not in pages[path]
+        assert "Сбросить фильтры" not in pages[path]
+    assert "Товаров пока нет" not in filtered
+    assert "По выбранным фильтрам ничего не найдено" in filtered
+    assert filtered.count("Сбросить фильтры") == 1
 
 
 @pytest.mark.parametrize(
