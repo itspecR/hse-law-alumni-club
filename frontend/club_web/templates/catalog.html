@@ -96,7 +96,9 @@
 </div>
 </article>
 {% endfor %}
-<div data-catalog-empty {% if items %}hidden{% endif %}><p>По выбранным фильтрам ничего не найдено.</p><a href="{{ path }}" class="foc lux-link">Сбросить фильтры</a></div>
+{% if not catalog_empty and not items %}
+<div data-catalog-empty><p>По выбранным фильтрам ничего не найдено.</p><a href="{{ path }}" class="foc lux-link">Сбросить фильтры</a></div>
+{% endif %}
 </div>
 {% if kind=='dpo' %}
 
