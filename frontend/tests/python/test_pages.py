@@ -1601,10 +1601,12 @@ async def test_documents_page_lists_published_pdfs(browser_client):
     page = (await browser_client.get("/documents")).text
     assert "<h1>Документы</h1>" in page and "Редакция от 3 декабря 2026 года" in page
     links = re.findall(r'<li><a href="(/docs/[a-z-]+\.pdf)">([^<]+)</a>, PDF</li>', page)
-    assert len(links) == 9
+    assert len(links) == 8
     assert ("/docs/politika-pdn.pdf", "Политика в отношении обработки персональных данных") in links
     for file, _ in links:
         assert (await browser_client.get(file)).status_code == 200
+    assert "prikaz-otvetstvennyj-pdn.pdf" not in page
+    assert (await browser_client.get("/docs/prikaz-otvetstvennyj-pdn.pdf")).status_code == 404
     assert "Положение" not in page
 
 

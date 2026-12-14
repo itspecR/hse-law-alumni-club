@@ -26,11 +26,6 @@
     "terms": "2026-12-03"
   },
   "documents": {
-    "responsible_order": {
-      "title": "Приказ о назначении ответственного за организацию обработки персональных данных",
-      "file": "/docs/prikaz-otvetstvennyj-pdn.pdf",
-      "paths": []
-    },
     "policy": {
       "title": "Политика в отношении обработки персональных данных",
       "file": "/docs/politika-pdn.pdf",
