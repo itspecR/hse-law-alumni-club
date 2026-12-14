@@ -4,13 +4,13 @@ TABS = (
     ("/", "Клуб", "home"),
     ("/news", "Новости", "news"),
     ("/dpo", "ДПО", "portfolio"),
-    ("/merch", "Мерч", "products"),
+    ("/events", "События", "events"),
     ("/lk", "Кабинет", "profile"),
 )
 TABS_WITHOUT_DPO = (
     ("/", "Клуб", "home"),
     ("/portfolio", "Дополнительное образование", "programs"),
-    ("/merch", "Мерч", "products"),
+    ("/events", "События", "events"),
     ("/lk", "Кабинет", "profile"),
 )
 HOME_TAB_PATHS = (features.HOME_PATH, features.MINI_APP_PATH)

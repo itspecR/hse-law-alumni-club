@@ -26,6 +26,7 @@ from club_web.main import create_app
 from club_web.office import audit_label, filter_content
 from club_web.pages import (
     ACHIEVEMENT_STRIP,
+    FOOTER_NAV,
     NAV,
     OFFICE_NAV,
     PUBLIC_PAGES,
@@ -599,17 +600,14 @@ async def test_home_uses_only_sourced_photos(browser_client):
     assert photos == {"graduates", "meeting", "conversation", "voice"}
 
 
-HERO_SUBTITLE = "Вышка остается с вами после выпуска. Сообщество факультета права на всю жизнь."
-
-
 async def test_home_texts_follow_glossary(browser_client, dpo):
     page = (await browser_client.get("/")).text
     assert 'class="lux-hero__acts"' not in page
     foot = page.split('<div class="lux-hero__foot">', 1)[1].split("</div>", 1)[0]
     assert '<p class="lux-hero__club">Клуб выпускников факультета права НИУ&nbsp;ВШЭ</p>' in foot
     assert '<a href="/events" class="foc lux-more">Все события' in page
-    assert HERO_SUBTITLE in page.split('<p class="lux-hero__lede">')[1].split("</p>")[0]
-    assert '<p class="lux-hero__next" aria-hidden="true">' + HERO_SUBTITLE + "</p>" in page
+    assert 'class="lux-hero__lede"' not in page and 'class="lux-hero__next"' not in page
+    assert "Встречи выпускников, тренинги и обучающие программы, события клуба." not in page
     assert (
         "Подайте заявку, а&nbsp;мы подтвердим ваш статус выпускника и&nbsp;предоставим доступ к&nbsp;новым возможностям."
         in page
@@ -1564,6 +1562,10 @@ async def test_about_events_news_lead_the_navigation():
         ("/news", "Новости"),
         ("/portfolio", "Дополнительное образование"),
     ]
+    nav_hrefs = {href for href, _ in NAV}
+    assert "/podcasts" not in nav_hrefs and "/merch" not in nav_hrefs
+    footer_hrefs = {href for href, _ in FOOTER_NAV}
+    assert "/podcasts" in footer_hrefs and "/merch" in footer_hrefs
 
 
 async def profile_page(profile):
@@ -1713,13 +1715,17 @@ async def test_give_form_offers_only_available_methods(card, transfer, choice, m
     assert "data-give-submit>" in page and "data-give-transfer" in page
 
 
-async def test_give_is_reachable_from_header_menu_footer_and_home(browser_client):
+async def test_give_is_reachable_from_footer_about_and_home_without_header_button(browser_client):
     home = (await browser_client.get("/")).text
-    assert '<a href="/give" class="foc club-header__give" aria-label="Внести вклад в развитие факультета"' in home
-    assert ">Внести вклад</a>" in home
-    assert '<a href="/give" class="club-menu__give">Внести вклад</a>' in home
-    assert '<li>\n<a href="/give">Внести вклад</a>\n</li>' in home
-    assert '<a href="/give" class="foc lux-btn lux-btn--ghost">Внести вклад</a>' in home
+    about = (await browser_client.get("/about")).text
+    header = home.split("<header", 1)[1].split("</header>", 1)[0]
+    footer = home.split("<footer", 1)[1].split("</footer>", 1)[0]
+    assert "club-header__give" not in header and "club-menu__give" not in header
+    assert 'href="/podcasts"' not in header and 'href="/merch"' not in header
+    assert 'href="/podcasts"' in footer and 'href="/merch"' in footer
+    assert '<li>\n<a href="/give">Добровольный взнос</a>\n</li>' in footer
+    assert '<a href="/give" class="foc lux-btn lux-btn--ghost">Добровольный взнос</a>' in home
+    assert '<a href="/give" class="foc lux-btn">Добровольный взнос</a>' in about
 
 
 async def test_give_thanks_is_generic_and_hidden_from_search(browser_client):

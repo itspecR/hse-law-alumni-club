@@ -20,9 +20,9 @@
 <div class="lux-hero__figure">{% include 'themis.html' %}</div>
 <div class="lux-hero__foot">
 <p class="lux-hero__club">Клуб выпускников факультета права НИУ&nbsp;ВШЭ</p>
-<p class="lux-hero__lede">{{ subtitle }}</p>
+{% if subtitle %}<p class="lux-hero__lede">{{ subtitle }}</p>{% endif %}
 </div>
-<p class="lux-hero__next" aria-hidden="true">{{ subtitle }}</p>
+{% if subtitle %}<p class="lux-hero__next" aria-hidden="true">{{ subtitle }}</p>{% endif %}
 </div>
 </section>
 

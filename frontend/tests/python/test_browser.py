@@ -1843,10 +1843,10 @@ def test_home_hero_stays_usable_without_scroll_scene(chromium, site, viewport, v
     page = context.new_page()
     page.goto("/")
     assert page.locator(".lux-hero__stage").evaluate("node => getComputedStyle(node).position") != "sticky"
-    lede = page.locator(".lux-hero__foot .lux-hero__lede")
-    lede.scroll_into_view_if_needed()
+    club = page.locator(".lux-hero__foot .lux-hero__club")
+    club.scroll_into_view_if_needed()
     expect(page.locator(".lux-hero__foot")).to_have_css("opacity", "1")
-    expect(lede).to_be_in_viewport()
+    expect(club).to_be_in_viewport()
     for link in page.locator(".club-footer a").all():
         assert link.bounding_box()["height"] >= 44
     context.close()
@@ -2323,12 +2323,12 @@ def test_primary_buttons_share_one_look_and_links_keep_touch_size(page):
 @pytest.mark.parametrize("width", [390, 900, 1100])
 def test_bottom_tabs_share_width_and_mark_current_tab(page, width):
     page.set_viewport_size({"width": width, "height": 900})
-    page.goto("/merch")
+    page.goto("/events")
     tabs = page.get_by_role("navigation", name="Основные разделы")
     links = tabs.get_by_role("link")
     expect(page.locator(".club-header__burger")).to_be_visible()
-    expect(links).to_have_text(["Клуб", "Дополнительное образование", "Мерч", "Кабинет"])
-    expect(tabs.get_by_role("link", name="Мерч", exact=True)).to_have_attribute("aria-current", "page")
+    expect(links).to_have_text(["Клуб", "Дополнительное образование", "События", "Кабинет"])
+    expect(tabs.get_by_role("link", name="События", exact=True)).to_have_attribute("aria-current", "page")
     expect(tabs.locator("[aria-current]")).to_have_count(1)
     boxes = [links.nth(index).bounding_box() for index in range(links.count())]
     assert len({round(box["width"]) for box in boxes}) == 1

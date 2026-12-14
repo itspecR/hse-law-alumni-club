@@ -102,7 +102,6 @@
 </a>
 </div>
 <a href="/admin" class="foc club-caps club-header__link" aria-label="Панель управления" data-office-only hidden>Панель</a>
-<a href="/give" class="foc club-header__give" aria-label="Внести вклад в развитие факультета" {% if path=='/give' %}aria-current="page"{% endif %}>Внести вклад</a>
 <div class="club-header__join">
 {% if registration_open %}<a href="/join" class="foc club-header__cta" data-member-link>Вступить</a>
 <a href="/lk" class="foc club-header__login" data-guest-only>Войти</a>{% else %}<a href="/lk" class="foc club-header__cta club-header__cta--ghost" data-member-link>Войти</a>{% endif %}
@@ -119,7 +118,6 @@
 <a href="/cart">Корзина</a>
 <button data-action="vision">Версия для слабовидящих</button>
 <a href="/admin" data-office-only hidden>Панель управления</a>
-<a href="/give" class="club-menu__give">Внести вклад</a>
 {% if registration_open %}<a href="/join" data-member-link>Вступить в клуб</a>
 <a href="/lk" data-guest-only>Войти</a>{% else %}<a href="/lk" class="club-menu__login" data-member-link>Войти</a>{% endif %}
 </nav>
@@ -168,7 +166,7 @@
 <div>
 <h2 class="club-caps">Разделы</h2>
 <ul>
-{% for href,label in nav %}
+{% for href,label in footer_nav %}
 <li>
 <a href="{{ href }}">{{ label }}</a>
 </li>
@@ -182,7 +180,7 @@
 <h2 class="club-caps">Клуб</h2>
 <ul>
 <li>
-<a href="/give">Внести вклад</a>
+<a href="/give">Добровольный взнос</a>
 </li>
 <li>
 <a href="https://t.me/AlumniLawHSE" target="_blank" rel="noopener noreferrer">@AlumniLawHSE</a>

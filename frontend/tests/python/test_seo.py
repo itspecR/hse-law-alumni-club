@@ -247,7 +247,8 @@ async def test_home_heading_names_the_club_and_skips_hidden_dpo():
     assert '<span class="lux-sr">Клуб выпускников факультета права НИУ&nbsp;ВШЭ: </span>' in heading
     assert '<p class="lux-hero__club">Клуб выпускников факультета права НИУ&nbsp;ВШЭ</p>' in page
     assert "Традиции," in heading and page.count("<h1") == 1
-    assert "ДПО" not in page.split('<p class="lux-hero__next"')[1].split("</p>")[0]
+    assert 'class="lux-hero__lede"' not in page and 'class="lux-hero__next"' not in page
+    assert "ДПО" not in page.split('<div class="lux-hero__foot">', 1)[1].split("</div>", 1)[0]
 
 
 async def test_support_hides_answers_about_closed_sections():
