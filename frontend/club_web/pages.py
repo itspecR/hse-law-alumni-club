@@ -54,7 +54,7 @@ POINT_PROGRAM_GROUPS = (("portfolio", "Программы клуба"), ("dpo", 
 FULL_PROGRESS = 100
 GIVE_AMOUNTS = (100000, 300000, 500000, 1000000)
 GIVE_CHOSEN = 300000
-HEADER_ROOMY_LINKS = 6
+HEADER_ROOMY_LINKS = 5
 FORBIDDEN = 403
 SERVER_ERROR = 500
 SESSION_KEYS = frozenset(("me", "session"))
@@ -89,6 +89,14 @@ PUBLIC_PAGES = {
     "/lk/profile": ("profile.html", "Профиль"),
 }
 NAV = [
+    ("/about", "О клубе"),
+    ("/events", "События"),
+    ("/news", "Новости"),
+    ("/portfolio", "Дополнительное образование"),
+    ("/dpo", "ДПО"),
+    ("/changes", "Изменения в праве"),
+]
+FOOTER_NAV = [
     ("/about", "О клубе"),
     ("/events", "События"),
     ("/news", "Новости"),
@@ -330,6 +338,10 @@ def office_denied(path, status):
 
 def navigation():
     return [(href, label) for href, label in NAV if features.link_shown(href)]
+
+
+def footer_navigation():
+    return [(href, label) for href, label in FOOTER_NAV if features.link_shown(href)]
 
 
 def changes_items():
@@ -816,6 +828,7 @@ async def context(api, path, params, authorized=False):
         "path": path,
         "query": params,
         "nav": nav,
+        "footer_nav": footer_navigation(),
         "nav_dense": len(nav) > HEADER_ROOMY_LINKS,
         "changes_enabled": features.CHANGES_ENABLED,
         "push_enabled": features.PUSH_ENABLED,
