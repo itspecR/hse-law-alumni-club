@@ -20,9 +20,9 @@ class TextStyleTests(unittest.TestCase):
             'match = re.search("[а-яё]", text)',
             'logger.warning("Не удалось записать счётчик")',
             'def slugify(value):\n    return "абвгдеё"',
-            'def support_config(settings):\n    return "Данные ещё не определены"',
         ]:
             self.assertEqual(text_style.python_failures(code), [])
+        self.assertTrue(text_style.python_failures('def support_config(settings):\n    return "Данные ещё не определены"'))
 
     def test_javascript_strings_are_checked_and_regex_skipped(self):
         self.assertTrue(text_style.javascript_failures('const text = "Заявка – отправлена";'))
@@ -50,6 +50,9 @@ class TextStyleTests(unittest.TestCase):
     def test_requisites_template_is_checked_while_other_legal_templates_stay_skipped(self):
         paths = {path.relative_to(text_style.ROOT).as_posix() for path, _ in text_style.sources()}
         self.assertIn("frontend/club_web/templates/legal/requisites.html", paths)
+        self.assertIn("frontend/public/offline.html", paths)
+        self.assertIn("frontend/public/llms.txt", paths)
+        self.assertIn("data/about-data.json", paths)
         self.assertNotIn("frontend/club_web/templates/legal/terms.html", paths)
 
 

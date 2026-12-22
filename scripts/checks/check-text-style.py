@@ -14,13 +14,20 @@ STYLE = re.compile(
 )
 PYTHON_ROOTS = ("backend/club_api", "frontend/club_web")
 OPERATOR_FILES = {"backend/club_api/core/config.py"}
-SKIP_FUNCTIONS = {"support_config", "slugify"}
+SKIP_FUNCTIONS = {"slugify"}
 LOGGER_METHODS = {"debug", "info", "warning", "error", "exception", "critical"}
 SCRIPTS = "frontend/club_web/browser"
 TEMPLATES = "frontend/club_web/templates"
 LEGAL_TEMPLATES = "legal"
 CHECKED_LEGAL_TEMPLATES = {"legal/requisites.html"}
-DATA_FILES = ("data/domain-data.json", "data/faq-data.json")
+DATA_FILES = (
+    "data/domain-data.json",
+    "data/faq-data.json",
+    "data/about-data.json",
+    "data/home-data.json",
+    "data/campaign-templates.json",
+)
+PUBLIC_TEXT_FILES = ("frontend/public/offline.html", "frontend/public/llms.txt")
 SEARCH_KEYS = {"triggers"}
 
 
@@ -92,6 +99,8 @@ def sources():
             yield path, template_failures
     for name in DATA_FILES:
         yield ROOT / name, lambda code: data_failures(json.loads(code))
+    for name in PUBLIC_TEXT_FILES:
+        yield ROOT / name, template_failures
 
 
 def main():

@@ -34,7 +34,7 @@
 <div class="lux-wrap lux-last__inner">
 <img class="lux-last__mark lux-reveal" src="{{ base }}assets/themis-club.svg" width="64" height="64" alt="">
 <h2 class="lux-h2 lux-reveal" id="lux-last-title" style="--d:1">{{ slogan }}</h2>
-<p class="lux-lede lux-reveal" style="--d:2">В&nbsp;кабинете скидка выпускника, запись на&nbsp;события и&nbsp;подписка на&nbsp;подкасты.</p>
+<p class="lux-lede lux-reveal" style="--d:2">{% if dpo_enabled %}В&nbsp;кабинете скидка выпускника на&nbsp;ДПО, запись на&nbsp;события и&nbsp;подписка на&nbsp;подкасты.{% else %}В&nbsp;кабинете запись на&nbsp;события, раздел однокурсников, ваши заявки и&nbsp;подкасты.{% endif %}</p>
 <div class="lux-reveal" style="--d:3">{% if registration_open %}<a href="/join" class="foc lux-btn" data-member-link>{{ join_label }}</a>{% else %}<a href="/lk" class="foc lux-btn lux-btn--ghost" data-member-link>Войти в кабинет</a>{% endif %}</div>
 </div>
 </section>

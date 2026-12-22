@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
-{% from 'macros.html' import login,empty,unavailable %}
-{% from 'macros.html' import icon with context %}
+{% from 'macros.html' import empty,unavailable %}
+{% from 'macros.html' import login,icon with context %}
 {% block content %}
 <main id="main" class="site-container cabinet-page">
 {% if session_unavailable %}{{ unavailable('Не удалось загрузить кабинет') }}{% elif not me or access_error %}{{ login(next=query.get('next','')) }}{% else %}
@@ -56,7 +56,7 @@
 </div>
 <div class="cabinet-metric">
 <dt>{{ icon('discount') }}Скидка выпускника</dt>
-<dd>{{ me.level.discount }}%<span class="cabinet-metric__note">на программы ДПО</span></dd>
+<dd>{{ me.level.discount }}%<span class="cabinet-metric__note">{{ 'на программы ДПО' if dpo_enabled else 'на сайте Центра ДПО' }}</span></dd>
 </div>
 <div class="cabinet-metric">
 <dt>{{ icon('achievements') }}Достижения</dt>

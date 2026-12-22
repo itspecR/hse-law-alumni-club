@@ -101,12 +101,12 @@
 <p class="cabinet-gate__title">{% if office %}Панель <br>управления{% else %}Кабинет <br><em>выпускника</em>{% endif %}
 </p>
 <div class="cabinet-gate__benefits">
-{% if office %}<span>Заявки и проверка выпускников</span><span>Программы, события и публикации</span><span>Поддержка и показатели клуба</span>{% else %}<span>Скидка выпускника на программы</span><span>Запись на события</span><span>Заявки и баллы</span>{% endif %}
+{% if office %}<span>Заявки и проверка выпускников</span><span>Программы, события и публикации</span><span>Поддержка и показатели клуба</span>{% else %}<span>{{ 'Скидка выпускника на ДПО' if dpo_enabled else 'Однокурсники и контакты' }}</span><span>Запись на события</span><span>Заявки и баллы</span>{% endif %}
 </div>
 </aside>
 <form class="cabinet-gate__form" data-api="/auth/{{ 'admin-login' if office else 'login' }}" data-login="{{ 'office' if office else 'member' }}">
 <h1>{{ 'Вход в панель' if office else 'Вход для выпускников' }}</h1>
-<p>{{ 'Только для сотрудников клуба.' if office else 'Скидка выпускника и все разделы кабинета откроются, когда мы подтвердим ваш статус.' }}</p>{{ field('email','Почта',type='email') }}{{ field('password','Пароль',type='password') }}<p role="alert" data-error hidden>
+<p>{{ 'Только для сотрудников клуба.' if office else ('Скидка выпускника и все разделы кабинета откроются после подтверждения статуса.' if dpo_enabled else 'Все разделы кабинета откроются после подтверждения статуса выпускника.') }}</p>{{ field('email','Почта',type='email') }}{{ field('password','Пароль',type='password') }}<p role="alert" data-error hidden>
 </p>
 <button class="site-primary">{{ 'Войти' if office else 'Войти в кабинет' }}</button>
 {% if office %}
@@ -115,7 +115,7 @@
 </div>
 {% else %}
 <div class="site-actions">
-<a href="/join">Вступить в клуб</a>
+{% if registration_open %}<a href="/join">Вступить в клуб</a>{% endif %}
 <a href="/forgot{{ '?next='+next|urlencode if next=='/podcasts#podcast-subscription' else '' }}">Забыли пароль?</a>
 </div>
 {% endif %}
@@ -141,12 +141,12 @@
 {% endmacro %}
 {% macro mailing_field(name,checked=false) %}
 <label class="site-consent">
-<input type="checkbox" name="{{ name }}"{% if checked %} checked{% endif %}>Получать рассылки о программах, мероприятиях и других инициативах клуба. <a href="{{ legal.documents.mailing.file }}" target="_blank" rel="noopener">Согласие на получение рассылок</a>, необязательно
+<input type="checkbox" name="{{ name }}"{% if checked %} checked{% endif %}><span>Получать рассылки о программах, мероприятиях и других инициативах клуба. <a href="{{ legal.documents.mailing.file }}" target="_blank" rel="noopener">Согласие на получение рассылок</a>, необязательно</span>
 </label>
 {% endmacro %}
 {% macro consent(purpose='registration') %}
 <label class="site-consent">
-<input type="checkbox" name="consent_pdn" required>Даю <a href="{{ legal.documents.registration.file if purpose == 'registration' else '/consent#' ~ purpose }}" target="_blank" rel="noopener">согласие на обработку персональных данных</a>. <a href="{{ legal.documents.policy.file }}" target="_blank" rel="noopener">Политика обработки персональных данных</a>
+<input type="checkbox" name="consent_pdn" required><span>Даю <a href="{{ legal.documents.registration.file if purpose == 'registration' else '/consent#' ~ purpose }}" target="_blank" rel="noopener">согласие на обработку персональных данных</a>. <a href="{{ legal.documents.policy.file }}" target="_blank" rel="noopener">Политика обработки персональных данных</a></span>
 </label>
 <input type="text" name="website" class="site-honeypot" tabindex="-1" autocomplete="off" aria-hidden="true">
 {% endmacro %}

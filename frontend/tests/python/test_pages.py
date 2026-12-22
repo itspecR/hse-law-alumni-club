@@ -608,14 +608,11 @@ async def test_home_texts_follow_glossary(browser_client, dpo):
     assert '<a href="/events" class="foc lux-more">Все события' in page
     assert 'class="lux-hero__lede"' not in page and 'class="lux-hero__next"' not in page
     assert "Встречи выпускников, тренинги и обучающие программы, события клуба." not in page
-    assert (
-        "Подайте заявку, а&nbsp;мы подтвердим ваш статус выпускника и&nbsp;предоставим доступ к&nbsp;новым возможностям."
-        in page
-    )
+    assert "Подайте заявку. Мы&nbsp;подтвердим статус выпускника и&nbsp;откроем кабинет." in page
     assert "<h3>Проверка</h3><p>Мы подтверждаем статус выпускника факультета.</p>" in page
     assert (
-        "<h3>Кабинет</h3><p>Откроется доступ к&nbsp;личным достижениям, запись на&nbsp;события, "
-        "раздел однокурсников и&nbsp;многое другое.</p>" in page
+        "<h3>Кабинет</h3><p>В&nbsp;кабинете появятся запись на&nbsp;события, список однокурсников, "
+        "ваши заявки, баллы и&nbsp;достижения.</p>" in page
     )
     assert "Скидка 15% с&nbsp;уровня «Знаток», от&nbsp;500&nbsp;баллов. Личная скидка" in page
     assert "Амбассадор" not in page
@@ -773,7 +770,7 @@ async def test_office_edits_the_about_page(browser_client):
     response = await browser_client.get("/views/admin/pages", headers={"authorization": "Bearer admin-test"})
     form = response.text.split('<form data-api="/admin/pages/about" data-method="PATCH">')[1].split("</form>")[0]
     assert re.findall(r'name="(\w+)"', form) == ["title", "body", "meta_title", "meta_description"]
-    assert 'value="О клубе"' in form and "объединяет выпускников в сообщество" in form
+    assert 'value="О клубе"' in form and "помогает выпускникам разных лет не терять связь" in form
 
 
 async def test_office_home_form_has_only_fields_shown_on_site(browser_client):
@@ -1202,7 +1199,7 @@ async def test_office_member_point_history_shows_reasons_and_closes():
             plain = (await client.get("/views/admin/members", headers=headers)).text
     assert "История баллов: Вымышленный Выпускник" in page and "Сейчас 140 баллов." in page
     assert (
-        "Наставничество выпускника младшего курса</span><span>Наставничество: Поток 2024</span><strong>+120</strong>"
+        "Наставничество для студентов факультета</span><span>Наставничество: Поток 2024</span><strong>+120</strong>"
         in page
     )
     assert "Начисление клуба</span><span></span><strong>+30</strong>" in page
@@ -1418,7 +1415,7 @@ async def test_join_cabinet_and_profile_texts_follow_glossary(browser_client):
     level = {"level_title": "Выпускник", "points": 123, "discount": 10, "next_level": "Друг клуба", "to_next": 77}
     cabinet = await cabinet_page({**PROFILE, "level": level})
     assert "До уровня «Друг клуба» осталось баллов: 77" in cabinet and "Скидка выпускника</dt>" in cabinet
-    assert '<dd>10%<span class="cabinet-metric__note">на программы ДПО</span></dd>' in cabinet
+    assert '<dd>10%<span class="cabinet-metric__note">на сайте Центра ДПО</span></dd>' in cabinet
     assert re.search(r'href="#community">.*?Однокурсники</a>', cabinet, re.DOTALL) and "<h2>Обзор</h2>" in cabinet
     assert "Ближайшее событие</h3>" in cabinet and "Ближайших событий пока нет." in cabinet
     assert "<span>60</span>" in cabinet and "60 баллов" not in cabinet
@@ -1438,6 +1435,8 @@ async def test_portfolio_texts_follow_glossary(browser_client):
     assert '<span class="lux-sr"> о программе «' in listing
     assert "Промокод на скидку вводится в заявке." in card and "из двух скидок" not in card
     assert "Платить на сайте не нужно. Мы свяжемся с вами" in card
+    assert '<input type="checkbox" name="consent_pdn" required><span>Даю <a' in card
+    assert '<input type="checkbox" name="consent_terms" required><span>Соглашаюсь с <a' in card
     templates = Path(club_web.__file__).parent / "templates"
     for name in ("portfolio.html", "portfolio-program.html"):
         assert re.findall(".{0,40}[ёЁ–—].{0,20}", (templates / name).read_text()) == [], name
@@ -1448,7 +1447,7 @@ async def test_support_texts_follow_glossary(browser_client, dpo):
     assert "<summary>Как вступить в клуб?</summary>" in support
     assert "<summary>Чем отличаются ПК и ПП?</summary>" in support and "<summary>Пк" not in support
     assert '<option value="order">Заявка</option>' in support
-    assert "Даю согласие на обработку данных обращения</label>" in support
+    assert "<span>Даю согласие на обработку данных обращения</span></label>" in support
     template = Path(club_web.__file__).parent / "templates" / "support.html"
     assert re.findall(".{0,40}[ёЁ–—].{0,20}", template.read_text()) == []
 
@@ -1525,8 +1524,10 @@ async def test_event_form_picks_moscow_date_and_time():
 
 async def test_login_search_and_mini_texts_follow_glossary(browser_client, mini_app):
     login = (await browser_client.get("/lk")).text
-    note = "Скидка выпускника и все разделы кабинета откроются, когда мы подтвердим ваш статус."
+    note = "Все разделы кабинета откроются после подтверждения статуса выпускника."
     assert note in login and "Войти можно после того" not in login
+    assert 'class="foc club-chrome-icon-btn club-header__cart"' in login
+    assert '<span class="club-header__count" data-cart-count></span>' in login
     search = (await browser_client.get("/search")).text
     assert search.count("<label>Дополнительное образование, события, новости, подкасты<input") == 2
     assert "<p>Баллы, заявки и скидка выпускника.</p>" in (await browser_client.get("/tg")).text
@@ -1705,7 +1706,8 @@ async def test_give_form_is_disabled_without_payments(status, config, closed):
 )
 async def test_give_form_offers_only_available_methods(card, transfer, choice, method):
     page = await give_page(200, {**GIVE_CONFIG, "card": card, "transfer": transfer})
-    assert ('<legend class="give-group__label">Как оплатить</legend>' in page) is choice
+    assert ('<legend class="give-group__label">Способ перевода</legend>' in page) is choice
+    assert "Как оплатить" not in page and "Оплата на&nbsp;странице ЮKassa" not in page
     assert ('name="method" value="card" checked><span>Картой</span>' in page) is choice
     assert ('name="method" value="transfer"><span>По QR-коду</span>' in page) is choice
     assert (f'<input type="hidden" name="method" value="{method}">' in page) is not choice
@@ -2332,7 +2334,7 @@ async def test_open_mini_app_page_is_served(browser_client, mini_app):
     assert response.status_code == 200 and 'class="mini-home"' in response.text
 
 
-JOIN_PAUSED = "Раздел в&nbsp;разработке. Скоро здесь можно будет вступить в&nbsp;клуб и&nbsp;открыть личный кабинет."
+JOIN_PAUSED = "Прием новых заявок временно приостановлен, пока мы&nbsp;обновляем правила клуба."
 
 
 @pytest.mark.parametrize(
@@ -2341,23 +2343,33 @@ JOIN_PAUSED = "Раздел в&nbsp;разработке. Скоро здесь 
 )
 async def test_join_shows_work_in_progress_while_registration_is_closed(reply):
     page = (await rendered("/join", {"/auth/registration": reply})).text
-    assert JOIN_PAUSED in page and 'href="https://t.me/AlumniLawHSE"' in page
+    assert JOIN_PAUSED in page and 'href="https://t.me/AlumniLawHSE"' in page and 'href="https://max.ru/channel_alumni"' in page
+    assert "Раздел в&nbsp;разработке" not in page
     assert "data-registration" not in page and "Отправить заявку" not in page
     assert "Как вступить <em>в клуб</em>" not in page and "Отправить код подтверждения еще раз" not in page
     assert '<meta name="robots" content="noindex,follow">' in page
     assert 'href="/lk"' in page
+    lk = (await rendered("/lk", {"/auth/registration": reply, "/me": (401, {"error": "Нет входа"})})).text
+    assert '<a href="/join">Вступить в клуб</a>' not in lk
+    support = (await rendered("/support", {"/auth/registration": reply})).text
+    assert "Прием новых заявок временно приостановлен, пока мы обновляем правила клуба." in support
+    assert 'href="/join"' not in support
 
 
 async def test_join_shows_the_form_when_registration_is_open():
     page = (await rendered("/join", {"/auth/registration": (200, {"enabled": True})})).text
     assert "data-registration" in page and JOIN_PAUSED not in page
     assert '<meta name="robots" content="index,follow">' in page
+    lk = (await rendered("/lk", {"/auth/registration": (200, {"enabled": True}), "/me": (401, {"error": "Нет входа"})})).text
+    assert '<a href="/join">Вступить в клуб</a>' in lk
 
 
 async def test_about_page_says_that_joining_is_paused():
-    page = (await rendered("/about", {"/pages/about": (200, {})})).text
-    assert "Прием новых участников временно приостановлен, мы обновляем правила программы лояльности." in page
+    page = (await rendered("/about", {"/pages/about": (200, {}), "/auth/registration": (200, {"enabled": False})})).text
+    assert JOIN_PAUSED in page and 'href="https://max.ru/channel_alumni"' in page
     assert "Отправьте заявку на сайте" not in page
+    opened = (await rendered("/about", {"/pages/about": (200, {}), "/auth/registration": (200, {"enabled": True})})).text
+    assert JOIN_PAUSED not in opened and 'href="/join"' in opened
 
 
 GOALS_INTRO = "<li>Сохраняем связь выпускников разных лет между собой и с факультетом права</li>"

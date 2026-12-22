@@ -27,7 +27,10 @@ async def test_every_page_names_the_organization(path):
     assert club["name"] == "Клуб выпускников факультета права НИУ ВШЭ" and club["email"] == "club@pravohse.ru"
     assert club["legalName"].startswith("Автономная некоммерческая организация") and club["taxID"] == "9707041865"
     assert club["address"]["@type"] == "PostalAddress" and club["address"]["addressCountry"] == "RU"
-    assert club["logo"] == SITE + "/icon-512.png" and club["sameAs"] == ["https://t.me/AlumniLawHSE"]
+    assert club["logo"] == SITE + "/icon-512.png" and club["sameAs"] == [
+        "https://t.me/AlumniLawHSE",
+        "https://max.ru/channel_alumni",
+    ]
 
 
 async def test_home_describes_the_site_and_missing_page_only_the_organization():

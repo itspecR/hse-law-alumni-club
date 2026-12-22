@@ -51,6 +51,7 @@
 .camp-day__item:last-child::before { display: none; }
 .camp-day__time { padding-top: 16px; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--c-accent-text); }
 .camp-day__body { padding-bottom: 20px; border-bottom: 1px solid var(--c-line); }
+details.camp-day__body { border-top: 0; padding: 4px 0 20px; }
 div.camp-day__body { padding-top: 4px; }
 .camp-day__body > summary { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; min-height: 44px; padding-block: 4px; cursor: pointer; border-radius: 12px; }
 .camp-day__head { display: grid; gap: 6px; }
@@ -82,13 +83,13 @@ img.camp-speakers__photo { object-fit: cover; }
 .camp-steps h3 { margin: 0; font: 400 21px/1.2 var(--f-display); letter-spacing: -0.015em; }
 .camp-steps .site-rich { margin-top: 10px; font-size: 15px; line-height: 1.45; color: var(--c-text-3); }
 
-.camp-faq details { border-top: 1px solid var(--c-line); }
+.camp-faq details { padding: 0; border-top: 1px solid var(--c-line); }
 .camp-faq details:last-child { border-bottom: 1px solid var(--c-line); }
 .camp-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding-block: 12px; font: 400 clamp(18px, 1.7cqi, 21px)/1.25 var(--f-display); letter-spacing: -0.015em; cursor: pointer; }
 .camp-faq .site-rich { max-width: 60ch; margin: 0 0 22px; font-size: 16px; line-height: 1.5; color: var(--c-text-2); }
 
 
-.camp-teaser-section { padding-block: 0 clamp(40px, 5cqi, 72px); }
+.lux-section.camp-teaser-section { padding-block: 0 clamp(40px, 5cqi, 72px); }
 .lux-tile.camp-teaser { position: relative; display: grid; gap: 32px; background: radial-gradient(120% 140% at 100% 0%, var(--camp-warm), var(--camp-cool) 45%, transparent 70%), var(--c-bg-raised); }
 .camp-teaser__title { margin: 0; font: 200 clamp(40px, 6cqi, 84px)/0.98 var(--f-display); letter-spacing: -0.045em; text-wrap: balance; }
 .camp-teaser__sub { margin: 12px 0 0; font: 300 clamp(20px, 2.4cqi, 30px)/1.15 var(--f-display); letter-spacing: -0.025em; color: var(--c-text-2); }
@@ -102,7 +103,7 @@ img.camp-speakers__photo { object-fit: cover; }
   .camp-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .camp-day__item { grid-template-columns: 124px minmax(0, 1fr); gap: 0 24px; padding-left: 32px; }
   .camp-day__time { padding-top: 22px; }
-  .camp-day__body, div.camp-day__body { padding-top: 12px; }
+  .camp-day__body, details.camp-day__body, div.camp-day__body { padding-top: 12px; }
   .camp-day__pause { padding-left: 180px; }
   .camp-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .camp-steps li { padding: 24px; }

@@ -13,7 +13,7 @@ def test_tabs_offer_continuing_education_while_dpo_is_off(monkeypatch):
     monkeypatch.setattr(features, "DPO_ENABLED", False)
     assert labels("/portfolio/contracts") == [
         ("Клуб", False),
-        ("Дополнительное образование", True),
+        ("Обучение", True),
         ("События", False),
         ("Кабинет", False),
     ]

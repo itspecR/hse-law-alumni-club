@@ -167,13 +167,19 @@ async def test_bootstrap_opens_intensive_campaign_once_and_keeps_office_changes(
     async with app.state.database.connection() as connection:
         first = await bootstrap(connection, config)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost") as client:
-        page = (await client.get("/campaigns/intensive")).json()
+        page = await client.get("/campaigns/intensive")
         home = (await client.get("/campaigns/current")).json()["campaign"]
-    assert (page["title"], page["invite_threshold"], page["raised"]) == ("Искусство влияния", 1500000, 0)
-    assert (len(page["modules"]), len(page["faq"]), page["speakers"]) == (7, 5, [])
-    assert (home["slug"], home["goal_amount"]) == ("intensive", 150000000)
-    [saved] = await app.state.store.read("club_campaigns", fields=("id", "status", "payment_purpose", "invite_body"))
-    assert (saved["status"], saved["payment_purpose"], saved["invite_body"]) == ("published", None, None)
+    assert page.status_code == 404 and home is None
+    [saved] = await app.state.store.read(
+        "club_campaigns", fields=("id", "slug", "status", "title", "invite_threshold", "payment_purpose", "invite_body")
+    )
+    assert (saved["slug"], saved["status"], saved["title"], saved["invite_threshold"]) == (
+        "intensive",
+        "draft",
+        "Искусство влияния",
+        1500000,
+    )
+    assert (saved["payment_purpose"], saved["invite_body"]) == (None, None)
     await app.state.store.update("club_campaigns", {"status": "archived", "title": "Правка офиса"}, id=saved["id"])
     async with app.state.database.connection() as connection:
         repeated = await bootstrap(connection, config)
@@ -361,3 +367,42 @@ async def test_jobs_are_scheduled_once_without_overlap(monkeypatch):
     jobs.tick(instant.replace(minute=2))
     await asyncio.gather(*jobs.running.values())
     assert calls == ["called", "called"]
+
+
+def test_migration_0040_archives_intensive_and_updates_about():
+    import importlib
+
+    migration = importlib.import_module("club_api.db.migrations.0040_archive_intensive_and_update_about")
+
+    class Query:
+        def __init__(self, rows, **filters):
+            self.rows = rows
+            self.filters = filters
+
+        def update(self, **changes):
+            for row in self.rows:
+                if all(
+                    row.get(key[:-4]) in value if key.endswith("__in") else row.get(key) == value
+                    for key, value in self.filters.items()
+                ):
+                    row.update(changes)
+
+    class Model:
+        def __init__(self, rows):
+            self.objects = SimpleNamespace(filter=lambda **filters: Query(rows, **filters))
+
+    campaigns = [{"slug": "intensive", "status": "published"}, {"slug": "other", "status": "published"}]
+    pages = [
+        {"slug": "about", "body": migration.OLD_ABOUT_BODIES[1], "meta_description": migration.OLD_ABOUT_META},
+        {"slug": "home", "body": "- Цель 1", "meta_description": None},
+    ]
+    models = {"Campaigns": Model(campaigns), "Pages": Model(pages)}
+    apps = SimpleNamespace(get_model=lambda _app, name: models[name])
+    migration.forward(apps, None)
+    assert [row["status"] for row in campaigns] == ["archived", "published"]
+    assert pages[0]["body"] == migration.NEW_ABOUT_BODY
+    assert pages[0]["meta_description"] == migration.NEW_ABOUT_META
+    assert pages[1]["body"] == "- Цель 1"
+    migration.backward(apps, None)
+    assert [row["status"] for row in campaigns] == ["published", "published"]
+    assert pages[0]["body"] == migration.OLD_ABOUT_BODIES[0]

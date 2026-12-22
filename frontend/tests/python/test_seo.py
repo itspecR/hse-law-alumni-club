@@ -214,7 +214,8 @@ async def test_llms_file_describes_the_club_and_its_sections():
     text = response.text
     assert text.startswith("# " + SITE_NAME + "\n") and PAGES["/"][1] in text
     for path in ("/join", "/portfolio", "/events", "/news", "/podcasts", "/merch", "/give", "/support", "/documents"):
-        assert "](https://pravohse.ru" + path + ")" in text
+        assert "](https://alumnihse.ru" + path + ")" in text
+    assert "https://max.ru/channel_alumni" in text and "Правовая грамотность" not in text
     assert "ДПО" not in text
 
 
@@ -372,9 +373,8 @@ async def test_record_without_readable_address_keeps_its_old_one():
 
 
 GIVE_LEDE = (
-    "Клуб дает выпускникам возможность поддержать факультет и&nbsp;внести вклад в&nbsp;его развитие. "
-    "Участие помогает в&nbsp;реализации проектов, которые способствуют укреплению его статуса как ведущего центра "
-    "юридического образования."
+    "Пожертвования идут на&nbsp;образовательные интенсивы, наставничество для студентов, "
+    "конференции и&nbsp;встречи выпускников факультета права."
 )
 
 
@@ -390,12 +390,13 @@ async def test_giving_is_told_as_support_and_contribution():
         assert old not in give and old not in home
     assert "поблагодарить" not in give and "поблагодарить" not in home
     assert head(give)["description"] == (
-        "Как поддержать факультет права НИУ ВШЭ и внести вклад в развитие ведущего центра юридического образования."
+        "Добровольные пожертвования на проекты факультета права НИУ ВШЭ - "
+        "встречи выпускников, наставничество для студентов и образовательные программы."
     )
 
 
 ABOUT_TITLE = "О клубе - Клуб выпускников факультета права НИУ ВШЭ"
-ABOUT_START = "<p>Клуб выпускников факультета права НИУ ВШЭ объединяет выпускников в сообщество"
+ABOUT_START = "<p>Клуб выпускников факультета права НИУ ВШЭ помогает выпускникам разных лет"
 
 
 async def test_about_page_shows_the_approved_text_until_the_office_changes_it():
@@ -405,13 +406,13 @@ async def test_about_page_shows_the_approved_text_until_the_office_changes_it():
         guide = (await client.get("/llms.txt")).text
     page, meta = response.text, head(response.text)
     assert response.status_code == 200 and "<h1>О клубе</h1>" in page and ABOUT_START in page
-    assert '<a href="mailto:club@pravohse.ru"' in page and "ведущего центра юридического образования" in page
-    for removed in ("подкаст", "формы обучения", "стажировки"):
+    assert '<a href="mailto:club@pravohse.ru"' in page and 'href="https://max.ru/channel_alumni"' in page
+    for removed in ("подкаст", "формы обучения", "стажировки", "ведущего центра юридического образования"):
         assert removed not in page.split('<main id="main"')[1].split("</main>")[0]
     assert meta["title"] == ABOUT_TITLE and meta["canonical"] == SITE + "/about" and meta["robots"] == "index,follow"
-    assert meta["description"].startswith("Клуб объединяет выпускников факультета права НИУ ВШЭ.")
+    assert meta["description"].startswith("Клуб выпускников факультета права НИУ ВШЭ.")
     assert '"@type": "AboutPage"' in page and '<a href="/about">О клубе</a>' in home
-    assert "](https://pravohse.ru/about)" in guide
+    assert "](https://alumnihse.ru/about)" in guide
 
 
 @pytest.mark.parametrize("reply", [[], None, "текст"])
@@ -434,7 +435,7 @@ async def test_about_page_takes_texts_from_the_office():
     assert "<h1>Наш клуб</h1>" in page and "<p>Первый абзац.</p>" in page and "<h2>Раздел</h2>" in page
     assert "<b>абзац</b>" not in page and ABOUT_START not in page
     assert meta["title"] == "Клуб в поиске"
-    assert meta["description"].startswith("Клуб объединяет выпускников факультета права НИУ ВШЭ.")
+    assert meta["description"].startswith("Клуб выпускников факультета права НИУ ВШЭ.")
 
 
 async def test_section_of_club_programs_is_called_continuing_education():

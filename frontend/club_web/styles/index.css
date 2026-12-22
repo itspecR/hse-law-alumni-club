@@ -145,7 +145,7 @@ html[data-vis-scheme="wb"] { --vis-bg: #000000; --vis-fg: #ffffff; --vis-link: #
 html[data-vis-scheme="bb"] { --vis-bg: #f2e9c9; --vis-fg: #0a2a66; --vis-link: #0a2a66; }
 
 html.vis, html.vis body, html.vis #root { background: var(--vis-bg) !important; color: var(--vis-fg) !important; }
-html.vis *:not(svg):not(path):not(.vis-active):not([role="dialog"]):not(.vis-bar):not(header):not(.mobile-tabs):not([aria-pressed="true"]) {
+html.vis *:not(svg):not(path):not(.vis-active):not([role="dialog"]):not(dialog):not(#toast):not(#toast-error):not(.portfolio-dock):not(.vis-bar):not(header):not(.mobile-tabs):not([aria-pressed="true"]) {
   background-color: transparent !important;
   background-image: none !important;
   color: var(--vis-fg) !important;
@@ -167,7 +167,7 @@ html.vis .mobile-tabs { background: var(--vis-bg) !important; border-top: 2px so
 html.vis .mobile-tabs a { color: var(--vis-fg) !important; }
 .vis-bar { position: relative; z-index: 9999; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px var(--page-gutter, 16px); font-size: 16px; }
 .vis-bar strong { flex-basis: 100%; }
-html.vis :is(a.lux-btn, .lux-btn) { min-height: 44px; border: 2px solid var(--vis-fg) !important; text-decoration: none !important; }
+html.vis :is(a.lux-btn, .lux-btn, a.site-primary, .site-primary) { min-height: 44px; border: 2px solid var(--vis-fg) !important; text-decoration: none !important; }
 html.vis [aria-pressed="true"] { background: var(--vis-fg) !important; color: var(--vis-bg) !important; }
 html.vis .club-menu button[data-action="vision"] { padding-inline: 16px; }
 html.vis .camp-wave__bar { animation: none !important; }
@@ -179,7 +179,7 @@ html.vis .foc:focus-visible {
   outline-offset: 2px !important;
 }
 
-html.vis [role="dialog"] {
+html.vis :is([role="dialog"], dialog, #toast, #toast-error, .portfolio-dock) {
   background: var(--vis-bg) !important;
   border: 2px solid var(--vis-fg) !important;
 }

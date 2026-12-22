@@ -222,8 +222,8 @@ html.vis .lux-seg__opt input:checked + span { border-radius: 999px; outline: 2px
 }
 
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (min-height: 640px) {
-  :root:not(.vis) .lux-hero { height: 190svh; }
-  :root:not(.vis) .lux-hero__stage { position: sticky; top: var(--lux-nav); }
+  :root:not(.vis) .lux-hero:has(.lux-hero__next) { height: 190svh; }
+  :root:not(.vis) .lux-hero:has(.lux-hero__next) .lux-hero__stage { position: sticky; top: var(--lux-nav); }
   :root:not(.vis) .lux-hero__next { display: block; opacity: clamp(0, (var(--p) - var(--far)) * 4, 1); transform: translateY(calc((1 - var(--p)) * 28px)); }
   :root:not(.vis) .lux-hero:not(.is-far) .lux-hero__next { visibility: hidden; }
   :root:not(.vis) .lux-hero:has(.lux-hero__next).is-far .lux-hero__foot { visibility: hidden; }
@@ -243,7 +243,7 @@ html.vis .lux-seg__opt input:checked + span { border-radius: 999px; outline: 2px
 
 @media (max-width: 1000px) {
   @media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (min-height: 640px) {
-    :root:not(.vis) .lux-hero { height: 165svh; }
+    :root:not(.vis) .lux-hero:has(.lux-hero__next) { height: 165svh; }
   }
   @media (scripting: none) {
     .lux-hero__stage { height: auto; min-height: 0; }
