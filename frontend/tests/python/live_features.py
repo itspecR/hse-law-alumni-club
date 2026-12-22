@@ -112,9 +112,8 @@ def campaign_page(page, slug):
 
 def campaign_from_template(page, office, request, headers, name):
     slug = "proverka-" + name
-    campaign_page(page, OPENING_CAMPAIGN)
-    page.goto("/")
-    expect(page.locator(".camp-teaser")).to_contain_text("Искусство влияния")
+    assert request.get("/api/campaigns/" + OPENING_CAMPAIGN).status == 404
+    assert request.get("/api/campaigns/current").json()["campaign"] is None
     office.goto("/admin/campaigns?id=new&template=intensive")
     form = office.locator("#campaign-form")
     expect(form.locator('[name="title"]')).to_have_value("Искусство влияния")
@@ -132,9 +131,11 @@ def campaign_from_template(page, office, request, headers, name):
             form.get_by_role("button", name="Сохранить", exact=True).click()
         assert saved.value.status == 200
         campaign_page(page, slug)
+        page.goto("/")
+        expect(page.locator(".camp-teaser")).to_contain_text("Искусство влияния")
     finally:
         assert request.delete("/api" + path, headers=headers).status == 200
-    assert request.get("/api/campaigns/current").json()["campaign"]["slug"] == OPENING_CAMPAIGN
+    assert request.get("/api/campaigns/current").json()["campaign"] is None
 
 
 def news_sources(office, request, headers, name, directory):
