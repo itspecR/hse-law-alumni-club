@@ -24,7 +24,7 @@
 }
 .lux-home :is(a, button, label) { -webkit-tap-highlight-color: transparent; }
 .lux-wrap { width: min(var(--container), 100%); margin-inline: auto; padding-inline: var(--lux-gutter); }
-.lux-section { padding-block: clamp(88px, 9cqi, 136px); }
+.lux-section { padding-block: clamp(56px, 6.5cqi, 96px); }
 .lux-section--compact { padding-block: clamp(40px, 4.5cqi, 64px); }
 .lux-h2 { margin: 0; font: 200 var(--lux-h2)/1.04 var(--f-display); letter-spacing: -0.04em; text-wrap: balance; }
 .lux-lede { margin: 20px 0 0; max-width: 36ch; font-size: var(--lux-lede); line-height: 1.4; letter-spacing: -0.015em; color: var(--c-text-3); text-wrap: pretty; }
@@ -90,6 +90,7 @@
 .lux-join__cta { margin-top: 56px; text-align: center; }
 
 html.lux .lux-portfolio .site-catalog { gap: 56px 24px; margin: 64px 0 48px; }
+html.lux .lux-portfolio .site-empty { margin-top: clamp(28px, 3cqi, 40px); }
 .lux-portfolio__note { margin: 48px 0 32px; max-width: 64ch; font-size: 15px; color: var(--c-text-3); text-wrap: pretty; }
 
 .lux-tile { overflow: clip; border-radius: var(--r-tile); background: var(--c-bg-raised); padding: var(--lux-tile-pad); }
@@ -211,7 +212,7 @@ html.vis .lux-seg__opt input:checked + span { border-radius: 999px; outline: 2px
   .lux-step p { margin-top: 4px; padding-right: 0; }
   html.lux .lux-portfolio .site-catalog { gap: 48px; margin: 40px 0 32px; }
   .lux-calc__levels { position: sticky; top: var(--lux-nav); z-index: 2; margin: calc(-1 * var(--lux-tile-pad)) calc(-1 * var(--lux-tile-pad)) 0; padding: var(--lux-tile-pad) var(--lux-tile-pad) 12px; background: var(--c-bg-raised); }
-  .lux-seg__opt span { flex-direction: column; gap: 2px; min-width: 0; padding: 8px 2px; font-size: 13px; overflow-wrap: anywhere; hyphens: auto; }
+  .lux-calc .lux-seg__opt span { flex-direction: column; gap: 2px; min-width: 0; padding: 8px 2px; font-size: 13px; overflow-wrap: anywhere; hyphens: auto; }
   .lux-acts a { grid-template-columns: 1fr; gap: 4px; }
   .lux-prog__link { grid-template-columns: 1fr auto; gap: 4px 16px; }
   .lux-prog__date { grid-column: 1 / -1; }

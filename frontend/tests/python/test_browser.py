@@ -2179,7 +2179,7 @@ def test_phone_menu_holds_focus_and_returns_it_to_the_button(page):
     expect(burger).to_have_attribute("aria-label", "Закрыть меню")
     expect(burger.locator(".menu-icon--close")).to_be_visible()
     expect(burger.locator(".menu-icon--open")).to_be_hidden()
-    expect(page.locator("#club-menu").get_by_role("link", name="Поиск по сайту", exact=True)).to_be_focused()
+    expect(page.locator("#club-menu").get_by_role("link", name="Новости", exact=True)).to_be_focused()
     assert page.evaluate(
         "['#page', '.club-footer', '.mobile-tabs'].every(selector => document.querySelector(selector).inert)"
     )
@@ -5007,4 +5007,86 @@ def test_p0_vision_dialogs_consent_cart_and_campaign_cascade(chromium, site):
     page.locator(".club-header__tools a[href='/search']").click()
     dialog_bg = page.locator("#search-dialog").evaluate("node => getComputedStyle(node).backgroundColor")
     assert dialog_bg == "rgb(255, 255, 255)", dialog_bg
+    context.close()
+
+
+def test_p1_layout_typography_dialogs_saved_and_give_submit(chromium, site):
+    site[1]["/campaigns/intensive"] = {
+        **SITE_CAMPAIGN,
+        "highlights": [
+            {"value": "100", "label": "участников"},
+            {"value": "5", "label": "лекций"},
+            {"value": "1", "label": "день"},
+        ],
+    }
+    site[1]["/events"] = [{**EVENT, "id": "ev-future", "slug": "future-meeting", "starts_at": "2027-06-15T18:00:00Z"}]
+    context = chromium.new_context(base_url=site[0], viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    context.add_init_script("localStorage.setItem('club_cookie_consent','essential');")
+    page = context.new_page()
+
+    page.goto("/news")
+    h1_size = page.locator("main h1").evaluate("node => parseFloat(getComputedStyle(node).fontSize)")
+    assert abs(h1_size - 32.0) <= 0.5, h1_size
+
+    page.goto("/saved")
+    expect(page.locator("[data-reading-filters]")).to_be_hidden()
+    expect(page.locator("[data-action='clear-reading']")).to_be_hidden()
+
+    page.goto("/events/future-meeting")
+    ics_deco = page.locator(".site-event .site-actions a[download]").first.evaluate(
+        "node => getComputedStyle(node).textDecorationLine"
+    )
+    assert "underline" in ics_deco, ics_deco
+
+    page.goto("/portfolio/club-one")
+    dock_blur = page.locator(".portfolio-dock").evaluate("node => getComputedStyle(node).backdropFilter")
+    assert dock_blur in ("none", ""), dock_blur
+
+    page.goto("/give/intensive")
+    camp_h1 = page.locator(".camp-hero__title").evaluate("node => parseFloat(getComputedStyle(node).fontSize)")
+    assert camp_h1 <= 38.0, camp_h1
+    boxes = [
+        page.locator(".camp-numbers li").nth(index).bounding_box()
+        for index in range(page.locator(".camp-numbers li").count())
+    ]
+    assert len(boxes) == 3 and boxes[0]["y"] == boxes[1]["y"] and boxes[2]["width"] > boxes[0]["width"] * 1.5, boxes
+
+    page.goto("/give")
+    give_h1 = page.locator(".give-hero__title").evaluate("node => parseFloat(getComputedStyle(node).fontSize)")
+    assert give_h1 <= 38.0, give_h1
+    page.fill("[data-give-form] input[name=name]", "Иван Иванов")
+    page.fill("[data-give-form] input[name=email]", "ivan@example.org")
+    page.check("[data-give-form] input[name=consent_offer]")
+    page.check("[data-give-form] input[name=consent_pdn]")
+    page.route("**/api/captcha", lambda route: route.fulfill(status=200, json={"challenge": "0" * 32, "bits": 0}))
+    pending = []
+
+    def hold_donation(route):
+        pending.append(route)
+
+    page.route("**/api/donations", hold_donation)
+    submit_btn = page.locator("[data-give-submit]")
+    submit_btn.focus()
+    page.keyboard.press("Enter")
+    expect(submit_btn).to_have_attribute("aria-disabled", "true")
+    assert not submit_btn.evaluate("node => node.disabled")
+    expect(submit_btn).to_be_focused()
+    for route in pending:
+        route.fulfill(status=500, json={"error": "Тест"})
+    page.unroute("**/api/donations", hold_donation)
+
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.goto("/")
+    footer_mt = page.locator(".club-footer").evaluate("node => getComputedStyle(node).marginTop")
+    assert footer_mt == "0px", footer_mt
+
+    page.locator(".club-header__tools a[href='/search']").click()
+    close_btn = page.locator("[data-search-close]")
+    close_box = close_btn.bounding_box()
+    assert close_box and close_box["width"] == 44 and close_box["height"] == 44, close_box
+    dialog_bg = page.locator("#search-dialog").evaluate("node => getComputedStyle(node).backgroundColor")
+    input_bg = page.locator("#search-dialog input[type=search]").evaluate(
+        "node => getComputedStyle(node).backgroundColor"
+    )
+    assert dialog_bg != input_bg, (dialog_bg, input_bg)
     context.close()

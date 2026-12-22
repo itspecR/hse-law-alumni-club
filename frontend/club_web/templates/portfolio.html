@@ -5,12 +5,12 @@
 <header class="site-masthead">
 <h1>{{ title }}</h1>
 </header>
-{% if items %}<p role="status">Программ: {{ items|length }}</p>{% endif %}
+{% if items %}<p role="status">Программ: {{ items|length }}</p>
 <div class="site-catalog">
 {% for item in items %}
 {{ program_card(item) }}
 {% endfor %}
-</div>
+</div>{% endif %}
 {% if not items and not load_errors %}{{ empty('Программ пока нет', 'Когда откроется набор, программа появится здесь. Анонсы публикуем в Telegram-канале клуба, по вопросам пишите на почту.', telegram_channel, 'Канал клуба в Telegram', legal.operator.email) }}{% endif %}
 </main>
 {% endblock %}

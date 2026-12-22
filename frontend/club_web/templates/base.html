@@ -109,12 +109,12 @@
 <button class="foc club-header__burger" data-action="menu" aria-expanded="false" aria-controls="club-menu" aria-label="Открыть меню">{{ tab_icon('menu', 22, 'site-icon menu-icon menu-icon--open') }}{{ tab_icon('close', 22, 'site-icon menu-icon menu-icon--close') }}</button>
 </div>
 <nav id="club-menu" class="club-menu" data-open="false" aria-label="Меню">
-<a href="/search">Поиск по сайту</a>
+<a href="/search"{% if path.startswith('/search') %} aria-current="page"{% endif %}>Поиск по сайту</a>
 {% for href,label in nav %}
-<a href="{{ href }}">{{ label }}</a>
+<a href="{{ href }}"{% if path.startswith(href) %} aria-current="page"{% endif %}>{{ label }}</a>
 {% endfor %}
-<a href="/saved">Сохраненное</a>
-<a href="/cart">Корзина</a>
+<a href="/saved"{% if path.startswith('/saved') %} aria-current="page"{% endif %}>Сохраненное</a>
+<a href="/cart"{% if path.startswith('/cart') %} aria-current="page"{% endif %}>Корзина</a>
 <button data-action="vision">Версия для слабовидящих</button>
 <a href="/admin" data-office-only hidden>Панель управления</a>
 {% if registration_open %}<a href="/join" data-member-link>Вступить в клуб</a>

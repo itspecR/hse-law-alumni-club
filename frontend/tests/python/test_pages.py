@@ -2689,3 +2689,70 @@ async def test_external_registration_event_explains_organizer_list_points():
     }
     page = (await rendered("/events/ext-conf", {"/events": (200, [event])})).text
     assert "Баллы за участие: 50. Начисляются по списку организатора." in page
+
+
+async def test_p1_menu_aria_current_disclosures_empty_portfolio_saved_and_give_lazy():
+    news_page = (await rendered("/news", {"/news": (200, [])})).text
+    menu = news_page.split('id="club-menu"', 1)[1].split("</nav>", 1)[0]
+    assert '<a href="/news" aria-current="page">Новости</a>' in menu
+
+    empty_portfolio = (await rendered("/portfolio", {"/portfolio": (200, [])})).text
+    assert '<div class="site-catalog">' not in empty_portfolio
+
+    give_page = (
+        await rendered(
+            "/give",
+            {
+                "/donations/config": (
+                    200,
+                    {"enabled": True, "card": True, "transfer": True, "min": 10000, "max": 50000000},
+                )
+            },
+        )
+    ).text
+    assert 'loading="lazy"' in give_page.split('class="give-photo', 1)[1].split("</figure>", 1)[0]
+
+    confirm_page = (await rendered("/confirm", {})).text
+    assert '<details class="lux-disclosure">' in confirm_page
+
+    me = {
+        "alumni": {
+            "id": "a-1",
+            "fio": "Иван Иванов",
+            "cohort": 2020,
+            "verification_status": "verified",
+            "contacts": {},
+            "interests": [],
+        },
+        "level": {"level": "alumni", "level_title": "Выпускник", "points": 10, "discount": 10},
+        "achievements": [],
+    }
+    profile_page = (
+        await rendered("/lk/profile", {"/me": (200, me)}, headers={"authorization": "Bearer member-qa"})
+    ).text
+    assert '<details class="lux-disclosure">' in profile_page
+
+    cabinet_page = (
+        await rendered(
+            "/lk",
+            {
+                "/me": (200, me),
+                "/me/orders": (200, []),
+                "/me/notifications": (200, []),
+                "/me/classmates": (200, []),
+                "/me/ledger": (200, []),
+                "/events": (200, []),
+                "/news": (200, []),
+            },
+            headers={"authorization": "Bearer member-qa"},
+        )
+    ).text
+    community = cabinet_page.split('id="community"', 1)[1].split("</section>", 1)[0]
+    assert '<ul class="cabinet-people">' not in community
+    assert "Однокурсники появятся после подтверждения их заявок." in community
+
+    saved_page = (await rendered("/saved", {})).text
+    assert "data-reading-filters" in saved_page
+    assert 'value="program"' not in saved_page
+    recent_section = saved_page.split("<h2>Продолжить чтение</h2>", 1)[1].split("</section>", 1)[0]
+    assert 'data-action="clear-reading"' in recent_section

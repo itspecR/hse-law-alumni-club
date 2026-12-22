@@ -54,12 +54,15 @@ html.lux, html.lux .club-dark {
 @media (max-width: 760px) {
   html.lux, html.lux .club-dark { --r-tile: 22px; }
 }
+@container club-layout (max-width: 400px) {
+  html.lux #page { --t-h1-page: min(32px, 10cqi); }
+}
 html.lux { scroll-padding-top: calc(var(--lux-header) + 20px); }
 html.lux body { background: var(--c-bg); color: var(--c-text); -webkit-font-smoothing: antialiased; }
 html.lux h1 { font-weight: 200; letter-spacing: -0.035em; }
 html.lux :is(h1, h2, h3) a:not(.lux-btn) { color: var(--c-text); text-decoration: underline 1px transparent; text-underline-offset: 5px; transition: text-decoration-color 160ms ease; }
 html.lux :is(h2, h3) { letter-spacing: -0.02em; }
-html.lux :is(h1, .lux-h2, .lux-hero__title, .lux-step h3, .lux-tile__title, .lux-voice__cap p, .lux-hero__next, .club-menu a, .club-menu button, .camp-hero__title, .camp-hero__sub, .camp-teaser__title, .camp-teaser__sub, .camp-game h3, .camp-numbers b, .camp-meter__sum b, .lux-cover--law span) { font-kerning: none; }
+html.lux :is(h1, .lux-h2, .lux-hero__title, .lux-step h3, .lux-tile__title, .lux-voice__cap p, .lux-hero__next, .club-menu a, .club-menu button, .camp-hero__title, .camp-hero__sub, .camp-teaser__title, .camp-teaser__sub, .camp-game h3, .camp-numbers b, .camp-meter__sum b, .lux-cover--law span, aside.site-panel h2, .cabinet-panel > h2, .cabinet-status h2, .cabinet-metric dd, .camp-steps__n) { font-kerning: none; }
 html.lux .club-caps { text-transform: none; letter-spacing: -0.01em; font-weight: 400; font-size: 14px; }
 html.lux :focus-visible { outline-color: var(--lux-ink); }
 html.lux button { border-radius: 999px; }
@@ -82,7 +85,7 @@ html.lux .site-consent input { flex: none; width: 20px; height: 20px; margin: 1p
 html.lux :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]), select, textarea) { border-radius: var(--r-sm); background: var(--lux-raised); border-color: var(--c-line-control); color: var(--c-text); }
 html.lux :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]), select, textarea)[aria-invalid="true"] { border-color: var(--c-danger-text); }
 
-html.lux .lux-disclosure > summary { list-style: none; }
+html.lux .lux-disclosure > summary { justify-content: space-between; gap: 16px; list-style: none; }
 html.lux .lux-disclosure > summary::-webkit-details-marker { display: none; }
 html.lux .lux-disclosure > summary::after { content: "+"; content: "+" / ""; flex: none; font: 200 var(--lux-disclosure-size, 26px)/1 var(--f-display); color: var(--c-text-3); }
 html.lux .lux-disclosure[open] > summary::after { transform: rotate(45deg); }
@@ -99,6 +102,7 @@ html.lux .lux-disclosure[open] > summary::after { transform: rotate(45deg); }
   transition: transform 160ms var(--ease-out), background-color 160ms ease;
 }
 .lux-btn:active { transform: scale(0.97); }
+html.lux :is(.lux-btn, .site-primary)[aria-disabled="true"] { cursor: default; opacity: 0.6; }
 .lux-btn--ghost { background: transparent; color: var(--c-text); box-shadow: inset 0 0 0 1px var(--c-line-control); }
 .lux-btn--sm { min-height: 44px; padding: 0 18px; font-size: 15px; font-weight: 500; }
 .lux-btn--danger { background: var(--c-danger-text); color: var(--c-text-inverse); }
@@ -126,7 +130,8 @@ html.lux :is(.cart-page, .program-page, .product-page) .site-two-col > aside.sit
 html.lux :is(.cabinet-page .site-two-col > div > section > h2, .program-page .site-two-col > div > section h2, :is(.profile-page, .support-page, .saved-page) section > h2, .site-calendar > header h2) { font: 200 var(--lux-heading-size, var(--lux-section-size))/1.12 var(--f-display); letter-spacing: -0.03em; font-kerning: none; }
 html.lux :is(.cabinet-gate__form, .club-auth__card, .cart-page .site-two-col > aside.site-panel, .mini-membership) .site-primary, html.lux .mini-home > .site-primary[data-action="leave-mini"] { width: 100%; min-height: 48px; }
 html.lux :is(.cabinet-gate__form .site-actions a, .club-auth__card .site-actions a, .site-filters > a) { display: inline-flex; align-items: center; min-height: 44px; color: var(--c-text-3); text-decoration: none; }
-html.lux :is(.site-event .site-actions > a:not(.site-primary), .mini-membership > a) { display: inline-flex; align-items: center; min-height: 44px; color: var(--c-text); text-decoration: none; }
+html.lux .mini-membership > a { display: inline-flex; align-items: center; min-height: 44px; color: var(--c-text); text-decoration: none; }
+html.lux .site-event .site-actions > a:not(.site-primary) { display: inline-flex; align-items: center; min-height: 44px; color: var(--c-text-2); text-decoration: underline 1px; text-decoration-color: var(--c-line-control); text-underline-offset: 4px; }
 @media (hover: hover) and (pointer: fine) {
   html.lux .cabinet-gate__form .site-actions a:hover { color: var(--c-text); }
 }
@@ -162,6 +167,7 @@ html.lux .club-header__cta:active { transform: scale(0.97); }
 html.lux .club-header__join { position: relative; display: flex; }
 html.lux .club-header__login { position: absolute; top: 100%; left: 4px; right: 0; display: flex; align-items: center; justify-content: center; min-height: 32px; margin-top: 8px; border-radius: 999px; background: var(--lux-control); color: var(--c-text); font: 600 14px/1 var(--f-body); letter-spacing: -0.01em; text-decoration: none; opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out), visibility 0s linear 160ms, background-color 160ms ease; }
 html.lux .club-header__login::before { content: ""; position: absolute; inset: -10px 0 100%; }
+html.lux .club-header__login::after { content: ""; position: absolute; inset: -6px -2px; }
 html.lux .club-header__login:hover { background: var(--lux-hairline); }
 html.lux .club-header__join:is(:hover, :focus-within) .club-header__login { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
 html.lux .club-header__login[hidden] { display: none; }
@@ -169,12 +175,11 @@ html.lux [data-office-only][hidden] { display: none; }
 html.lux .club-header__inner:has([data-office-only]:not([hidden])) { gap: 16px; }
 html.lux .club-header__nav:has([data-office-only]:not([hidden])) { gap: 14px; }
 html.lux .club-header__nav:has([data-office-only]:not([hidden])) .club-header__tools { margin-left: 0; }
-html.lux .club-header__nav:has([data-office-only]:not([hidden])) .club-header__tools .club-chrome-icon-btn { width: 38px; }
 html.lux .club-header__nav:has([data-office-only]:not([hidden])) .club-header__give { margin-left: 0; }
 html.lux .club-header__burger { width: 44px; height: 44px; border: 0; border-radius: 999px; background: transparent; color: var(--lux-ink); font-size: 20px; }
 html.lux .club-menu { padding: 8px var(--page-gutter) 32px; border-top: 0; background: var(--lux-black); }
 html.lux .club-menu a, html.lux .club-menu button { min-height: 52px; padding: 6px 0; border: 0; background: none; color: var(--lux-ink); font: 200 28px/1.15 var(--f-display); letter-spacing: -0.03em; }
-html.lux .club-menu a[aria-current="page"] { padding-inline: 0; background: none; color: var(--lux-ink); }
+html.lux .club-menu a[aria-current="page"] { padding-inline: 0; background: none; color: var(--c-accent-text); }
 html.lux .club-menu [data-member-link] { justify-content: center; min-height: 48px; margin-top: 20px; border-radius: 999px; background: var(--c-accent); color: var(--c-on-accent); font: 600 17px/1 var(--f-body); letter-spacing: -0.01em; }
 html.lux .club-menu [data-guest-only] { justify-content: center; min-height: 48px; margin-top: 12px; border-radius: 999px; background: var(--lux-control); color: var(--c-text); font: 600 17px/1 var(--f-body); letter-spacing: -0.01em; }
 html.lux .club-menu .club-menu__login { background: var(--lux-control); color: var(--c-text); }
@@ -182,6 +187,7 @@ html.lux .club-menu [data-guest-only][hidden] { display: none; }
 html.lux .club-menu button[data-action="vision"] { font-size: 17px; font-weight: 400; letter-spacing: 0; color: var(--lux-mute); }
 
 html.lux .club-footer { background: var(--lux-sunken); color: var(--lux-quiet); border-top: 0; }
+html.lux #page:has(> .lux-home) ~ .club-footer { margin-top: 0; }
 html.lux .club-footer__inner { max-width: calc(var(--container) - 2 * var(--page-gutter)); }
 html.lux .club-footer__brand strong { font-family: var(--f-body); font-weight: 600; font-size: 15px; color: var(--lux-ink); letter-spacing: -0.01em; }
 html.lux .club-footer__brand p { color: var(--lux-quiet); font-size: 14px; }
@@ -197,6 +203,11 @@ html.lux .mobile-tabs a[aria-current="page"] { color: var(--lux-ink); }
 html.lux .club-cookie-banner { background: var(--lux-raised); color: var(--lux-ink-2); border: 0; border-radius: var(--r-lg); box-shadow: none; }
 html.lux :is(#site-dialog, #search-dialog) { border: 0; border-radius: var(--r-lg); background: var(--lux-raised); color: var(--lux-ink); box-shadow: none; }
 html.lux :is(#site-dialog, #search-dialog)::backdrop { background: rgb(0 0 0 / 0.64); }
+html.lux :is(#site-dialog, #search-dialog) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]), select, textarea) { background: var(--lux-sunken); }
+html.lux .discovery-dialog-head { align-items: center; background: var(--lux-raised); }
+html.lux .discovery-dialog-head h2 { margin: 0 0 16px; font: 200 clamp(24px, 3cqi, 32px)/1.15 var(--f-display); letter-spacing: -0.03em; font-kerning: none; }
+html.lux :is([data-search-close], [data-action="close-dialog"]) { display: inline-grid; place-items: center; flex: none; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--c-text-3); font-size: 24px; line-height: 1; transition: color 160ms ease, background-color 160ms ease; }
+html.lux #site-dialog > [data-action="close-dialog"] { display: grid; margin: -8px -8px 8px auto; }
 html.lux #toast { border-radius: 999px; background: var(--lux-ink); color: var(--lux-black); box-shadow: none; }
 
 @media (hover: hover) and (pointer: fine) {
@@ -209,6 +220,7 @@ html.lux #toast { border-radius: 999px; background: var(--lux-ink); color: var(-
   html.lux .lux-link:hover { color: var(--c-text); text-decoration-color: currentColor; }
   .lux-btn--ghost:hover,
   html.lux button:not([class]):not([data-action="close-toast"]):not([data-action="close-dialog"]):not([data-search-close]):not([data-action="vision"]):not([data-action^="vision-"]):not([data-action="cookies"]):hover { background: var(--lux-hover); }
+  html.lux :is([data-search-close], [data-action="close-dialog"]):hover { background: var(--lux-control); color: var(--c-text); }
   html.lux :not(.office-more__menu) > button.site-danger:hover { background: color-mix(in srgb, var(--c-danger-text) 14%, transparent); }
   .lux-btn--danger:hover { background: var(--c-danger-text); opacity: 0.9; }
   .lux-btn--ghost[aria-pressed="true"]:hover { background: var(--c-text); }
