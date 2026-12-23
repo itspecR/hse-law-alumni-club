@@ -86,10 +86,10 @@ html.lux .site-player .site-actions select { width: auto; margin: 0; }
 
 html.lux main.club-search { padding: clamp(32px, 5cqi, 48px) var(--page-gutter) 100px; border-radius: 0; background: none; }
 html.lux main.club-search > form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; margin: 8px 0 16px; }
-html.lux main.club-search > form label { display: grid; gap: 8px; font-size: 15px; color: var(--c-text-3); }
-html.lux main.club-search > form input { height: 48px; margin: 0; font-size: 17px; }
-html.lux main.club-search > p { color: var(--c-text-3); }
-html.lux main.club-search section h2 { margin: 32px 0 4px; font: 500 15px/1.3 var(--f-body); color: var(--c-text-3); }
-html.lux main.club-search .site-reading-item { display: flex; align-items: center; min-height: 56px; padding: 12px 0; border-color: var(--c-line); color: var(--c-text); text-decoration: none; }
+html.lux :is(main.club-search, #search-dialog) > form label { display: grid; gap: 8px; font-size: 15px; color: var(--c-text-3); }
+html.lux :is(main.club-search, #search-dialog) > form input { height: 48px; margin: 0; font-size: 17px; }
+html.lux :is(main.club-search, #search-dialog) > p { color: var(--c-text-3); }
+html.lux :is(main.club-search, #search-dialog) section h2 { margin: 32px 0 4px; font: 500 15px/1.3 var(--f-body); color: var(--c-text-3); }
+html.lux :is(main.club-search, #search-dialog) .site-reading-item { display: flex; align-items: center; min-height: 56px; padding: 12px 0; border-color: var(--c-line); color: var(--c-text); text-decoration: none; }
 html.lux .site-calendar-grid > .is-today > span { display: inline-grid; place-items: center; min-width: 28px; height: 28px; color: var(--c-text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--c-text); border-radius: 999px; }
 html.lux .site-calendar-grid > .is-past > span { color: var(--lux-quiet); }

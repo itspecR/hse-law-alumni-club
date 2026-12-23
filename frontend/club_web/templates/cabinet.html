@@ -193,8 +193,9 @@
 </section>
 <section id="community" class="cabinet-panel">
 <h2>Однокурсники</h2>
+{% if classmates %}
 <ul class="cabinet-people">
-{% for person in classmates or [] %}
+{% for person in classmates %}
 <li>
 <article class="cabinet-card cabinet-person">
 <span class="cabinet-avatar cabinet-avatar--small" aria-hidden="true">{{ person.fio.split()[:2]|map('first')|join|upper }}</span>
@@ -206,8 +207,11 @@
 <button data-api="/me/friends{{ '/'+person.id if person.friend_status in ('accepted','pending') else '' }}" data-method="{{ 'DELETE' if person.friend_status in ('accepted','pending') else 'POST' }}" data-body='{{ {"alumni_id":person.id}|tojson }}' data-member-action>{{ 'Отменить заявку в друзья' if person.friend_status=='pending' else 'Убрать из друзей' if person.friend_status=='accepted' else 'Принять заявку в друзья' if person.friend_status=='incoming' else 'Добавить в друзья' }}</button>
 </article>
 </li>
-{% else %}<li>{{ empty('Однокурсники появятся после подтверждения их заявок.') }}</li>{% endfor %}
+{% endfor %}
 </ul>
+{% else %}
+{{ empty('Однокурсники появятся после подтверждения их заявок.') }}
+{% endif %}
 </section>
 <section id="points" class="cabinet-panel">
 <h2>Баллы</h2>

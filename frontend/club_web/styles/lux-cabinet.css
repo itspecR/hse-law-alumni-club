@@ -52,13 +52,14 @@ html.lux .cabinet-panels:not(.is-tabbed) .cabinet-panel + .cabinet-panel { margi
 html.lux .cabinet-panel > h2 { margin: 0 0 4px; font: 200 clamp(28px, 2.6cqi, 36px)/1.1 var(--f-display); letter-spacing: -0.03em; }
 html.lux .cabinet-panel .site-empty { margin: 0; padding: var(--cabinet-pad); border-radius: var(--r-lg); background: var(--c-bg-raised); }
 html.lux .cabinet-panel > .site-actions { gap: 8px 24px; margin: 0; }
-html.lux .cabinet-panel > .site-actions a, html.lux .cabinet-people .site-empty a { color: var(--c-text); text-decoration-color: var(--lux-hairline); text-underline-offset: 4px; }
+html.lux .cabinet-panel > .site-actions a, html.lux .cabinet-panel .site-empty a { display: inline-flex; align-items: center; min-height: 44px; color: var(--c-text); text-decoration-color: var(--lux-hairline); text-underline-offset: 4px; }
 
 html.lux .cabinet-card { display: grid; align-content: start; gap: 10px; min-width: 0; padding: var(--cabinet-pad); border-radius: var(--r-lg); background: var(--c-bg-raised); }
 html.lux .cabinet-card h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font: 500 17px/1.3 var(--f-body); }
 html.lux .cabinet-card p { margin: 0; color: var(--c-text-3); font-size: 15px; }
 html.lux .cabinet-card .cabinet-card__title { color: var(--c-text); font-size: 19px; }
 html.lux .cabinet-card a:not(.lux-btn) { justify-self: start; color: var(--c-text); text-decoration-color: var(--lux-hairline); text-underline-offset: 4px; }
+html.lux :is(.cabinet-card > a:not(.lux-btn), .cabinet-card .site-actions a:not(.lux-btn), .cabinet-notices li > a:not(.lux-btn), .cabinet-list li > a:first-child) { display: inline-flex; align-items: center; min-height: 44px; }
 html.lux .cabinet-card > :is(button, .lux-btn) { justify-self: start; gap: 8px; }
 html.lux .cabinet-status { margin-bottom: 48px; }
 html.lux .session-unavailable { display: grid; gap: 16px; justify-items: start; max-width: 640px; margin: clamp(32px, 6vw, 72px) 0; padding: clamp(20px, 2.4cqi, 28px); border-radius: var(--r-lg); background: var(--c-bg-raised); }
@@ -130,6 +131,7 @@ html.lux .cabinet-achievement[open] .cabinet-achievement__text { display: block;
 }
 @media (max-width: 700px) {
   html.lux .cabinet-gate { margin: 16px 0 32px; }
+  html.lux .cabinet-gate__intro { padding: 0 0 24px; }
   html.lux .cabinet-gate__form { border-radius: var(--r-lg); }
   html.lux .cabinet-head { flex-wrap: nowrap; align-items: flex-start; gap: 12px; padding-top: 24px; }
   html.lux .cabinet-head__actions { flex-wrap: nowrap; }
@@ -143,7 +145,8 @@ html.lux .cabinet-achievement[open] .cabinet-achievement__text { display: block;
   html.lux .cabinet-metric dd { gap: 6px; font-size: 22px; }
   html.lux .cabinet-metric dt { font-size: 12px; }
   html.lux .cabinet-metric__note { font-size: 12px; }
-  html.lux .cabinet-tabs { width: auto; max-width: none; margin-inline: calc(-1 * var(--page-gutter)); padding: 8px var(--page-gutter); border-radius: 0; background: none; scroll-padding-inline: var(--page-gutter); }
+  html.lux .cabinet-tabs { width: auto; max-width: none; margin-inline: calc(-1 * var(--page-gutter)); padding: 8px calc(var(--page-gutter) + 20px) 8px var(--page-gutter); border-radius: 0; background: none; scroll-padding-inline: var(--page-gutter); mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 28px), transparent 100%); -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 28px), transparent 100%); }
+  html.lux.vis .cabinet-tabs { mask-image: none; -webkit-mask-image: none; }
   html.lux .cabinet-tabs a { background: var(--lux-control); }
   html.lux .cabinet-overview, html.lux .cabinet-callout { grid-template-columns: 1fr; }
   html.lux .cabinet-callout { justify-items: start; }

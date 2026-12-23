@@ -682,6 +682,8 @@ function renderReading() {
     button.setAttribute("aria-pressed", String(on));
     button.textContent = on ? "Прочитано" : "Отметить прочитанным";
   });
+  document.querySelectorAll("[data-reading-filters]").forEach(filters => { filters.hidden = !data.saved.length; });
+  document.querySelectorAll("[data-action='clear-reading']").forEach(button => { button.hidden = !data.recent.length; });
   document.querySelectorAll("[data-reading-list]").forEach(list => {
     list.replaceChildren();
     const kind = document.querySelector("[data-reading-kind]")?.value;

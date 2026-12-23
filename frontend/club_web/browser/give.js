@@ -127,7 +127,7 @@ async function pay(form, api, rubles) {
 async function submit(form, api) {
   const button = form.querySelector("[data-give-submit]");
   form.querySelector("[data-error]").hidden = true;
-  if (button.disabled || !form.reportValidity()) return;
+  if (button.disabled || button.getAttribute("aria-disabled") === "true" || !form.reportValidity()) return;
   const rubles = chosenRubles(form);
   const error = amountError(form, rubles);
   if (error) {
@@ -135,13 +135,13 @@ async function submit(form, api) {
     return;
   }
   const label = button.innerHTML;
-  button.disabled = true;
+  button.setAttribute("aria-disabled", "true");
   button.textContent = WAIT_LABEL;
   try { await pay(form, api, rubles); }
   catch (failure) {
     api.formError(form, failure.message);
     button.innerHTML = label;
-    button.disabled = false;
+    button.removeAttribute("aria-disabled");
   }
 }
 
