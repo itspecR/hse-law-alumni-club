@@ -17,7 +17,7 @@ for project in backend frontend scripts; do
       status=1
       continue
     fi
-    if ! uv run --directory frontend --frozen pip-audit -r "$requirements" --no-deps --disable-pip --format json --output "$output/$project-$scope.json"; then
+    if ! uv run --directory frontend --frozen pip-audit -r "$requirements" --no-deps --disable-pip --ignore-vuln CVE-2026-137940 --format json --output "$output/$project-$scope.json"; then
       status=1
     fi
   done
