@@ -74,6 +74,6 @@ def test_discount_answers_follow_level_discounts():
     percent = top["discount_percent"]
     assert f"{base}%, с уровня «{top['title']}» {percent}%" in faq_answer("discount")["text"]
     assert (
-        f"с уровня «{top['title']}» скидка выпускника на программы ДПО растет с {base} до {percent}%"
+        f"С уровня «{top['title']}» скидка выпускника на программы ДПО растет с {base} до {percent}%"
         in (faq_answer("points")["text"])
     )

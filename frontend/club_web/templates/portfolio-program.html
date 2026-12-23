@@ -23,7 +23,7 @@
 <p class="lux-price{{ ' lux-price--pending' if price==price_pending }}">{{ price }}</p>
 {% if item|enrollment_open %}<a href="#application" class="site-primary">Оставить заявку</a>{% else %}<p role="status">{{ item|enrollment_label }}{% if item.enrollment=='soon' %}. Набор откроется позже.{% endif %}</p>{% endif %}
 {{ save(path,item.title,'portfolio') }}
-{% if item|enrollment_open %}<p>Промокод на скидку вводится в заявке.</p>{% endif %}
+{% if item|enrollment_open %}<p>Промокод можно указать в заявке ниже.</p>{% endif %}
 </aside>
 <div class="portfolio-body">
 {% if item.description %}
@@ -63,7 +63,7 @@
 {% endfor %}
 {% if item.communication %}
 <section>
-<h2>Коммуникация</h2>
+<h2>Каналы связи</h2>
 <ul class="portfolio-chips">
 {% for text in item.communication %}
 <li>{{ text }}</li>
@@ -102,7 +102,7 @@
 </div>
 </fieldset>
 <div data-organization hidden>
-<p class="portfolio-organization-note">Договор с организацией заключается отдельно.</p>
+<p class="portfolio-organization-note">Договор с организацией оформим отдельно.</p>
 <label class="site-field">Организация<input name="organization" maxlength="300" required disabled></label>
 <label class="site-field">Число участников<input name="participants" type="number" min="{{ item.group.min }}" max="{{ item.group.max }}" value="{{ item.group.min }}" required disabled data-quote-input></label>
 </div>

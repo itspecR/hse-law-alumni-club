@@ -13,7 +13,7 @@
 {% endif %}
 <div class="site-prose site-rich">{{ item.body|rich_text }}</div>
 {% if item.origin=='faculty' %}
-<p class="news-credit">Источник: факультет права НИУ ВШЭ.{% if item.source_url|safe_url %} <a href="{{ item.source_url|safe_url }}" target="_blank" rel="noopener noreferrer">Оригинал на сайте факультета ↗</a>{% endif %}</p>
+<p class="news-credit">Материал факультета права НИУ ВШЭ.{% if item.source_url|safe_url %} <a href="{{ item.source_url|safe_url }}" target="_blank" rel="noopener noreferrer">Оригинал на сайте факультета ↗</a>{% endif %}</p>
 {% elif item.source_url|safe_url %}
 <p>
 <a href="{{ item.source_url|safe_url }}" target="_blank" rel="noopener noreferrer">Источник ↗</a>

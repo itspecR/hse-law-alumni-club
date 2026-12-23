@@ -1880,7 +1880,7 @@ def test_cabinet_stats_and_sections(page, site, width):
     stats = page.locator(".cabinet-metrics")
     expect(stats.locator("dt")).to_have_text(["Уровень", "Баллы", "Скидка выпускника", "Достижения"])
     expect(stats.locator(".cabinet-metric__note")).to_have_text(
-        ["До уровня «Друг клуба» осталось баллов: 100", "на сайте Центра ДПО"]
+        ["Еще 100 баллов до уровня «Друг клуба»", "на сайте Центра ДПО"]
     )
     for link in page.get_by_role("navigation", name="Разделы кабинета").get_by_role("link").all():
         assert link.bounding_box()["height"] >= 44
@@ -2875,8 +2875,7 @@ def test_member_login_asks_for_code_after_many_failures(page, site, width):
     expect(code).to_be_focused()
     expect(page.get_by_role("heading", name="Вход для выпускников", exact=True)).to_be_hidden()
     expect(page.locator("form:not([hidden]) [data-staff-code-note]")).to_have_text(
-        "К этому аккаунту было много неудачных попыток входа, поэтому нужен код. "
-        "Если пароль верный, мы отправили код на почту. Введите его, чтобы войти."
+        "Было несколько неудачных попыток входа. Если пароль верный, мы отправили на почту одноразовый код."
     )
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     code.fill("123456")
@@ -3420,7 +3419,7 @@ def test_office_sets_discount_on_club_application(page, site, width):
     expect(row.locator(".office-order-who")).to_have_text("ALU-2026-000101 · Вымышленный Заявитель")
     expect(row.locator(".office-order-items")).to_have_count(0)
     expect(row.locator("form[data-api$='/discount']")).to_be_hidden()
-    expect(row.locator(".office-meta").first).to_contain_text("участников: 3 · промокод SPRING-15: 15%")
+    expect(row.locator(".office-meta").first).to_contain_text("участников: 3 · промокод SPRING-15 15%")
     row.get_by_text("Изменить условия", exact=True).click()
     form = row.locator("form[data-api$='/discount']")
     expect(form.get_by_role("button", name="Сбросить", exact=True)).to_have_count(0)
@@ -3510,9 +3509,9 @@ def test_program_payment_page_shows_qr_and_requisites(chromium, site, width):
 def test_office_discount_shows_reason_and_resets(page, site):
     discounted = {**CLUB_ORDER, "office_discount": 20, "office_reason": "Корпоративный договор"}
     row = office_orders(page, site, 1440, discounted).first
-    expect(row.locator(".office-meta").first).to_contain_text("индивидуальная скидка: 20%")
+    expect(row.locator(".office-meta").first).to_contain_text("индивидуальная скидка 20%")
     expect(row.locator(".office-meta").nth(1)).to_have_text(
-        "Причина: Корпоративный договор · до этого промокод SPRING-15: 15%"
+        "Причина: Корпоративный договор · до этого промокод SPRING-15 15%"
     )
     row.get_by_text("Изменить условия", exact=True).click()
     form = row.locator("form[data-api$='/discount']")
@@ -3625,7 +3624,7 @@ def test_office_moves_club_application_to_another_cohort(page, site, width):
     finished = {**placed, "id": "order-2", "number": "ALU-2026-000102", "status": "done"}
     rows = office_orders(page, site, width, placed, finished)
     row = rows.first
-    expect(row.locator(".office-meta").first).to_contain_text("промокод SPRING-15: 15% · старт потока 1 декабря 2026")
+    expect(row.locator(".office-meta").first).to_contain_text("промокод SPRING-15 15% · старт потока 1 декабря 2026")
     row.get_by_text("Изменить условия", exact=True).click()
     form = row.locator("form[data-api$='/cohort']")
     expect(form).to_have_attribute(
@@ -3664,10 +3663,10 @@ def test_cabinet_names_club_application_discount(page, site, width):
     orders = page.locator("#orders article")
     expect(orders.first.locator("h3")).to_have_text("Переговоры для юристов")
     expect(orders.first.locator(".cabinet-order__number")).to_have_text("Заявка ALU-2026-000101")
-    expect(orders.first).to_contain_text("Сумма 114 750 ₽ · участников: 3 · ООО «Пример»")
-    expect(orders.first).to_contain_text("До скидки: 135 000 ₽ · промокод SPRING-15: 15%")
-    expect(orders.nth(1)).to_contain_text("Сумма 108 000 ₽ · старт потока 1 февраля 2027 · участников: 3")
-    expect(orders.nth(1)).to_contain_text("До скидки: 135 000 ₽ · индивидуальная скидка: 20%")
+    expect(orders.first).to_contain_text("Сумма 114 750 ₽ · участников 3 · ООО «Пример»")
+    expect(orders.first).to_contain_text("Без скидки 135 000 ₽ · промокод SPRING-15 15%")
+    expect(orders.nth(1)).to_contain_text("Сумма 108 000 ₽ · старт потока 1 февраля 2027 · участников 3")
+    expect(orders.nth(1)).to_contain_text("Без скидки 135 000 ₽ · индивидуальная скидка 20%")
     expect(orders.first).to_contain_text("Платить на сайте не нужно.")
     expect(orders.first).not_to_contain_text("× 3")
     expect(orders.first).not_to_contain_text("скидка выпускника")
@@ -3709,7 +3708,7 @@ def test_cabinet_pending_review_names_what_opens(page, site):
     page.add_init_script("localStorage.setItem('club_token','member-qa');")
     page.goto("/lk")
     expect(page.locator(".cabinet-status")).to_contain_text(
-        "Мы проверяем, что вы выпускник факультета. О решении напишем на почту."
+        "Мы проверяем статус выпускника. О решении напишем на почту."
     )
 
 
@@ -3819,14 +3818,14 @@ def test_club_program_without_price_waits_for_agreement(page, site, width):
     form.get_by_label("Даю согласие на обработку персональных данных").check()
     form.get_by_label("Соглашаюсь с условиями участия").check()
     form.get_by_role("button", name="Отправить заявку", exact=True).click()
-    expect(page.locator(".portfolio-receipt")).to_contain_text("Участников: 1 · стоимость уточняется")
+    expect(page.locator(".portfolio-receipt")).to_contain_text("Участников 1 · стоимость уточняется")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.add_init_script("localStorage.setItem('club_token','member-qa');")
     page.goto("/lk#orders")
     order = page.locator("#orders article").first
-    expect(order).to_contain_text("Стоимость уточняется · участников: 3")
+    expect(order).to_contain_text("Стоимость уточняется · участников 3")
     expect(order.locator(".cabinet-chip").nth(1)).to_have_text("Не оплачено")
-    expect(order).to_contain_text("До скидки: стоимость уточняется · промокод SPRING-15: 15%")
+    expect(order).to_contain_text("Без скидки стоимость уточняется · промокод SPRING-15 15%")
 
 
 def test_portfolio_cards_line_up_with_and_without_cover(page, site):
@@ -3880,7 +3879,7 @@ def test_portfolio_application_from_organization(page, site, width):
     page.locator("aside.site-panel").get_by_role("link", name="Оставить заявку", exact=True).click()
     form = page.locator("form[data-application]")
     expect(form.get_by_label("Организация", exact=True)).to_be_hidden()
-    note = form.get_by_text("Договор с организацией заключается отдельно.", exact=True)
+    note = form.get_by_text("Договор с организацией оформим отдельно.", exact=True)
     expect(note).to_be_hidden()
     form.get_by_label("ФИО", exact=True).fill("Вымышленный Заявитель")
     form.get_by_label("Телефон", exact=True).fill("+70000000000")
@@ -3895,7 +3894,7 @@ def test_portfolio_application_from_organization(page, site, width):
     form.get_by_role("button", name="Отправить заявку", exact=True).click()
     receipt = page.locator(".portfolio-receipt")
     expect(receipt).to_contain_text("Заявка ALU-2026-000777 принята")
-    expect(receipt).to_contain_text("Участников: 3")
+    expect(receipt).to_contain_text("Участников 3")
     write = site[2][-1]
     assert write["path"] == "/portfolio/club-one/applications" and write["headers"]["idempotency-key"]
     assert write["body"] == {
@@ -3951,7 +3950,7 @@ def test_portfolio_application_goes_to_chosen_cohort(page, site, width):
     expect(form.locator("[data-quote]")).to_be_hidden()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     form.get_by_role("button", name="Отправить заявку", exact=True).click()
-    expect(page.locator(".portfolio-receipt")).to_contain_text("Старт потока: 1 декабря 2026")
+    expect(page.locator(".portfolio-receipt")).to_contain_text("Старт потока 1 декабря 2026")
     assert site[2][-1]["body"]["cohort_id"] == "cohort-1"
 
 
@@ -3966,7 +3965,7 @@ def test_portfolio_application_for_self_skips_organization(page, site):
     form.get_by_label("Даю согласие на обработку персональных данных").check()
     form.get_by_label("Соглашаюсь с условиями участия").check()
     form.get_by_role("button", name="Отправить заявку", exact=True).click()
-    expect(page.locator(".portfolio-receipt")).to_contain_text("Участников: 1")
+    expect(page.locator(".portfolio-receipt")).to_contain_text("Участников 1")
     body = site[2][-1]["body"]
     assert body["applicant"] == "self" and "organization" not in body and "participants" not in body
 
@@ -5071,8 +5070,14 @@ def test_p1_layout_typography_dialogs_saved_and_give_submit(chromium, site):
     expect(submit_btn).to_have_attribute("aria-disabled", "true")
     assert not submit_btn.evaluate("node => node.disabled")
     expect(submit_btn).to_be_focused()
+    for _ in range(50):
+        if pending:
+            break
+        page.wait_for_timeout(20)
+    assert pending
     for route in pending:
         route.fulfill(status=500, json={"error": "Тест"})
+    expect(submit_btn).not_to_have_attribute("aria-disabled", "true")
     page.unroute("**/api/donations", hold_donation)
 
     page.set_viewport_size({"width": 1440, "height": 900})

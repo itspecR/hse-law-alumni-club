@@ -3,7 +3,7 @@
 <main id="main" class="site-article club-search">
 <h1>Поиск по сайту</h1>
 <form role="search">
-<label>Дополнительное образование, события, новости, подкасты{{ ', изменения в праве' if changes_enabled }}<input type="search" name="q" minlength="2" maxlength="200" value="{{ query.get('q','') }}" autofocus>
+<label>Поиск по программам, событиям, новостям и подкастам{{ ', изменениям в праве' if changes_enabled }}<input type="search" name="q" minlength="2" maxlength="200" value="{{ query.get('q','') }}" autofocus>
 </label>
 <button class="lux-btn">Найти</button>
 </form>
@@ -13,11 +13,11 @@
 <p role="status">Ничего не найдено. Попробуйте другое слово.</p>
 {% endif %}
 <div data-search-groups>
-<nav aria-label="Разделы клуба">
+{% if sections %}<nav aria-label="Разделы клуба">
 {% for href,label in sections %}
 <a class="site-reading-item" data-search-row href="{{ href }}">{{ label }}</a>
 {% endfor %}
-</nav>
+</nav>{% endif %}
 {% for group in groups if group['items'] %}
 <section>
 <h2>{{ group.label }}</h2>

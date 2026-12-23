@@ -67,7 +67,7 @@ PUBLIC_PAGES = {
     "/merch": ("catalog.html", "Мерч клуба"),
     "/events": ("events.html", "События клуба"),
     "/news": ("news.html", "Новости"),
-    "/podcasts": ("podcasts.html", "Подкасты клуба"),
+    "/podcasts": ("podcasts.html", "Подкасты клуба и факультета"),
     "/changes": ("changes.html", "Изменения в праве"),
     "/saved": ("saved.html", "Сохраненное"),
     "/search": ("search.html", "Поиск по сайту"),

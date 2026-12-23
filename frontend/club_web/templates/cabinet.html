@@ -21,7 +21,7 @@
 {% if not verified %}
 <section class="cabinet-card cabinet-status">
 <h2>{{ 'Заявка отклонена' if me.alumni.verification_status=='rejected' else 'Заявка на проверке' }}</h2>
-<p>{{ 'Мы не смогли подтвердить данные заявки. Если это ошибка, напишите в поддержку.' if me.alumni.verification_status=='rejected' else 'Мы проверяем, что вы выпускник факультета. О решении напишем на почту. После проверки откроются баллы, скидка, заявки и однокурсники.' }}</p>
+<p>{{ 'Мы не смогли подтвердить данные заявки. Если это ошибка, напишите в поддержку.' if me.alumni.verification_status=='rejected' else 'Мы проверяем статус выпускника. О решении напишем на почту. После проверки откроются баллы, скидка, заявки и однокурсники.' }}</p>
 <div class="site-actions">
 {% if me.alumni.verification_status!='rejected' %}<a href="/lk/profile">Загрузить фото профиля</a>{% endif %}
 <a href="/support">Поддержка</a>
@@ -29,7 +29,7 @@
 {% if me.alumni.education_upload %}
 <div class="cabinet-document">
 <h3>Документ об образовании</h3>
-<p>По желанию приложите диплом или справку об обучении: так мы быстрее подтвердим статус. Файл увидит только администратор клуба. После решения по заявке файл удаляется.</p>
+<p>По желанию приложите диплом или справку об обучении, так мы быстрее подтвердим статус. Файл увидит только администратор клуба. После решения по заявке мы удалим файл.</p>
 {% if me.alumni.education_document %}<p class="cabinet-document__state">{{ icon('check', 16) }}Документ приложен. Новый файл заменит прежний.</p>{% endif %}
 <form data-api="/me/education-document" data-file>
 <label class="site-field">Файл PDF, JPEG, PNG или WebP до 10 МБ<input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp" required>
@@ -47,7 +47,7 @@
 <div class="cabinet-metric cabinet-metric--level">
 <dt>{{ icon('level') }}Уровень</dt>
 <dd>{{ me.level.level_title }}
-{% if me.level.next_level %}<progress aria-label="Прогресс до уровня {{ me.level.next_level }}" value="{{ level_progress }}" max="100">{{ level_progress }}%</progress><span class="cabinet-metric__note">До уровня «{{ me.level.next_level }}» осталось баллов: {{ me.level.to_next }}</span>{% endif %}
+{% if me.level.next_level %}<progress aria-label="Прогресс до уровня {{ me.level.next_level }}" value="{{ level_progress }}" max="100">{{ level_progress }}%</progress><span class="cabinet-metric__note">Еще {{ me.level.to_next }} баллов до уровня «{{ me.level.next_level }}»</span>{% endif %}
 </dd>
 </div>
 <div class="cabinet-metric">
@@ -138,8 +138,8 @@
 {% endif %}
 <div class="cabinet-card cabinet-invite">
 <h3>{{ icon('invite', 18) }}Пригласить выпускника</h3>
-<p>Код приглашения <strong>{{ me.alumni.referral_code }}</strong></p>
-<p>По вашему приглашению: подтверждено {{ me.alumni.referrals_verified or 0 }}, на проверке {{ me.alumni.referrals_pending or 0 }}.</p>
+<p>Код приглашения <strong>{{ me.alumni.referral_code }}</strong>. За каждого приглашенного выпускника начисляем 80 баллов.</p>
+<p>По вашему приглашению подтверждено {{ me.alumni.referrals_verified or 0 }}, на проверке {{ me.alumni.referrals_pending or 0 }}.</p>
 <button class="lux-btn lux-btn--ghost lux-btn--sm" data-action="copy-invite" data-code="{{ me.alumni.referral_code }}">{{ icon('copy', 18) }}Скопировать ссылку-приглашение</button>
 </div>
 <div class="site-actions">{% if dpo_enabled %}<a href="/dpo">Программы ДПО</a>{% endif %}<a href="/events">События</a><a href="/podcasts">Подкасты</a></div>
@@ -160,11 +160,11 @@
 <p>{{ line.title }} × {{ line.qty }}</p>
 {% endfor %}
 {% if order.type=='portfolio' %}
-<p>{{ ('Сумма ' ~ order.total_estimate|rub) if order.total_estimate else 'Стоимость уточняется' }}{% if order.starts_on %} · старт потока {{ order.starts_on|date }}{% endif %} · участников: {{ order.participants }}{% if order.organization %} · {{ order.organization }}{% endif %}</p>
-{% if order_discounted(order) %}<p>До скидки: {{ order.subtotal|price_or_pending|lower }} · {{ order|discount_label }}</p>{% endif %}
+<p>{{ ('Сумма ' ~ order.total_estimate|rub) if order.total_estimate else 'Стоимость уточняется' }}{% if order.starts_on %} · старт потока {{ order.starts_on|date }}{% endif %} · участников {{ order.participants }}{% if order.organization %} · {{ order.organization }}{% endif %}</p>
+{% if order_discounted(order) %}<p>Без скидки {{ order.subtotal|price_or_pending|lower }} · {{ order|discount_label }}</p>{% endif %}
 {% else %}
 <p>Сумма {{ order.total_estimate|rub }}{% if order.type in ('merch','mixed') %} · {{ 'доставка' if order.fulfillment=='delivery' else 'самовывоз' }}{% endif %}</p>
-{% if order_discounted(order) %}<p>До скидки: {{ order.subtotal|rub }} · {{ order|discount_label }}</p>{% endif %}
+{% if order_discounted(order) %}<p>Без скидки {{ order.subtotal|rub }} · {{ order|discount_label }}</p>{% endif %}
 {% endif %}
 {% set open = order.status not in ('done','canceled','expired') and order.payment_status != 'succeeded' %}
 {% if order.payment_url|payment_url %}
@@ -175,7 +175,7 @@
 <p class="cabinet-order__next">{{ 'Платить на сайте не нужно. Мы свяжемся с вами, чтобы согласовать договор и оплату.' if order.type=='portfolio' else 'Мы свяжемся с вами, чтобы подтвердить детали.' }}</p>
 {% endif %}
 </article>
-{% else %}{{ empty('Вы еще не оформляли заявки.') }}
+{% else %}{{ empty('Заявок пока нет', 'Здесь появятся ваши заявки на программы и мерч.') }}
 <div class="site-actions"><a href="/portfolio">Дополнительное образование</a><a href="/merch">Мерч</a></div>{% endfor %}
 </section>
 <section id="achievements" class="cabinet-panel">
@@ -189,7 +189,7 @@
 </details></li>
 {% endfor %}
 </ul>
-{% else %}{{ empty('Достижения появятся по мере участия в клубе.') }}{% endif %}
+{% else %}{{ empty('Достижений пока нет', 'Они откроются после участия в событиях и программах клуба.', '/events', 'Ближайшие события') }}{% endif %}
 </section>
 <section id="community" class="cabinet-panel">
 <h2>Однокурсники</h2>
@@ -210,7 +210,7 @@
 {% endfor %}
 </ul>
 {% else %}
-{{ empty('Однокурсники появятся после подтверждения их заявок.') }}
+{{ empty('Однокурсников пока нет', 'Они появятся здесь после подтверждения их заявок. Пригласите знакомых выпускников по ссылке из раздела «Обзор».', '#club-overview', 'Перейти к приглашению') }}
 {% endif %}
 </section>
 <section id="points" class="cabinet-panel">

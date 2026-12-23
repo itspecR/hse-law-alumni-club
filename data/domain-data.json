@@ -43,7 +43,7 @@
     {
       "reason": "referral",
       "points": 80,
-      "description": "Статус приглашенного выпускника подтвержден"
+      "description": "Приглашенный выпускник вступил в клуб"
     },
     {
       "reason": "mentorship",
@@ -57,7 +57,7 @@
       "title": "Первый шаг",
       "description": "Посетите первое событие клуба.",
       "icon": "1",
-      "kind": "мероприятия",
+      "kind": "события",
       "rule_json": {
         "type": "events_attended",
         "gte": 1
@@ -81,7 +81,7 @@
       "title": "Активист",
       "description": "Посетите 3 события клуба.",
       "icon": "3",
-      "kind": "мероприятия",
+      "kind": "события",
       "rule_json": {
         "type": "events_attended",
         "gte": 3
@@ -132,7 +132,7 @@
       "title": "Завсегдатай",
       "description": "Посетите 5 событий клуба.",
       "icon": "5",
-      "kind": "мероприятия",
+      "kind": "события",
       "rule_json": {
         "type": "events_attended",
         "gte": 5
@@ -181,7 +181,7 @@
       "title": "Свой человек",
       "description": "Посетите 10 событий клуба.",
       "icon": "10",
-      "kind": "мероприятия",
+      "kind": "события",
       "rule_json": {
         "type": "events_attended",
         "gte": 10
@@ -193,7 +193,7 @@
       "title": "С атрибутикой",
       "description": "Оформите первую заявку на мерч.",
       "icon": "М",
-      "kind": "заказы мерча",
+      "kind": "заявки на мерч",
       "rule_json": {
         "type": "orders_count",
         "gte": 1
@@ -205,7 +205,7 @@
       "title": "Наставник",
       "description": "Станьте наставником для студента факультета права.",
       "icon": "Н",
-      "kind": "менторство",
+      "kind": "наставничество",
       "rule_json": {
         "type": "mentorship_count",
         "gte": 1

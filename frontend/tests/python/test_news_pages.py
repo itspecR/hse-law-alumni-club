@@ -124,7 +124,7 @@ async def test_faculty_news_page_shows_cover_formatted_text_and_source(client):
     assert '<img class="news-cover" src="/api/media/' + MEDIA_ID + '"' in page
     assert "<h2>Итоги</h2>" in page and "<strong>жирным</strong>" in page
     assert '<img src="/api/media/' + MEDIA_ID + '" alt="Зал">' in page
-    assert "Источник: факультет права НИУ ВШЭ." in page
+    assert "Материал факультета права НИУ ВШЭ." in page
     assert 'href="https://pravo.hse.ru/news/1133936920.html"' in page and "Оригинал на сайте факультета" in page
 
 

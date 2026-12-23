@@ -5,7 +5,7 @@
 <header class="site-masthead">
 {% if item %}<a href="/events" class="foc lux-back"><span aria-hidden="true">‹</span> События</a>{% endif %}
 <h1>{{ item.title if item else 'События клуба' }}</h1>
-{% if not item %}<p>Встречи выпускников, лекции и события факультета.</p>{% endif %}
+{% if not item %}<p>Встречи выпускников, лекции и мероприятия факультета.</p>{% endif %}
 </header>
 {% if not item %}
 <section class="site-calendar" aria-label="Календарь событий">
@@ -14,7 +14,7 @@
 <h2>{{ calendar.title }}</h2>
 <a href="?month={{ calendar.next }}" data-calendar-month="next" aria-label="Следующий месяц">→</a>
 </header>
-{% if not items %}{{ empty('Ближайших событий пока нет' if calendar.current else 'В ' + calendar.within + ' событий нет', 'Анонсы публикуем в Telegram-канале клуба, по вопросам пишите на почту.', telegram_channel, 'Канал клуба в Telegram', legal.operator.email) }}{% else %}
+{% if not items %}{{ empty('Ближайших событий пока нет' if calendar.current else 'В ' + calendar.within + ' событий нет', 'Анонсы публикуем в Telegram-канале клуба. По вопросам пишите на почту.', telegram_channel, 'Канал клуба в Telegram', legal.operator.email) }}{% else %}
 <div class="site-calendar-grid">
 {% for label in ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'] %}
 <strong>{{ label }}</strong>
@@ -52,7 +52,7 @@
 {% if event.past %}
 <span>Событие завершено</span>
 {% elif event.reg_url|safe_url %}
-<a href="{{ event.reg_url|safe_url }}" target="_blank" rel="noopener noreferrer" class="site-primary">Регистрация ↗<span class="lux-sr">, откроется в новой вкладке</span></a>
+<a href="{{ event.reg_url|safe_url }}" target="_blank" rel="noopener noreferrer" class="site-primary">Зарегистрироваться ↗<span class="lux-sr">, откроется в новой вкладке</span></a>
 {% else %}
 <button class="site-primary" data-api="/events/{{ event.id }}/rsvp" data-member-action>{{ 'Отменить запись' if event.my_rsvp else 'Записаться' }}</button>
 {% endif %}
