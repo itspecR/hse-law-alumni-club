@@ -158,7 +158,7 @@ def test_office_news_filter_by_origin_and_status():
 async def test_news_sources_panel_shows_checks_states_and_actions(client):
     page = (await client.get("/views/admin/news-sources", headers=ADMIN)).text
     assert 'data-api="/admin/news-sources/settings" data-method="PATCH"' in page
-    assert '<input type="checkbox" name="enabled" checked>Автоматическая проверка' in page
+    assert '<input type="checkbox" name="enabled" checked><span>Автоматическая проверка</span>' in page
     assert '<option value="6" selected>Раз в 6 часов</option>' in page and "Раз в сутки" in page
     assert "Следующая проверка 29 октября 2026 · 18:17" in page
     assert 'data-api="/admin/news-sources/refresh"' in page and "Проверить сейчас" in page

@@ -63,6 +63,22 @@ html.lux :is(h1, .lux-h2, .lux-hero__title, .lux-step h3, .lux-tile__title, .lux
 html.lux .club-caps { text-transform: none; letter-spacing: -0.01em; font-weight: 400; font-size: 14px; }
 html.lux :focus-visible { outline-color: var(--lux-ink); }
 html.lux button { border-radius: 999px; }
+html.lux button:not([class]):not([data-action="close-toast"]):not([data-action="close-dialog"]):not([data-search-close]):not([data-action="vision"]):not([data-action^="vision-"]):not([data-action="cookies"]) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px;
+  border: 0; border-radius: 999px; background: transparent; color: var(--c-text);
+  box-shadow: inset 0 0 0 1px var(--c-line-control); font: 500 15px/1 var(--f-body); letter-spacing: -0.01em;
+  transition: transform 160ms var(--ease-out), background-color 160ms ease;
+}
+html.lux button:not([class]):not([data-action="close-toast"]):not([data-action="close-dialog"]):not([data-search-close]):not([data-action="vision"]):not([data-action^="vision-"]):not([data-action="cookies"]):active { transform: scale(0.97); }
+html.lux :not(.office-more__menu) > button.site-danger {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px;
+  border: 0; border-radius: 999px; background: transparent; color: var(--c-danger-text);
+  box-shadow: inset 0 0 0 1px var(--c-danger-text); font: 500 15px/1 var(--f-body); letter-spacing: -0.01em;
+  transition: transform 160ms var(--ease-out), background-color 160ms ease;
+}
+html.lux :not(.office-more__menu) > button.site-danger:active { transform: scale(0.97); }
+html.lux .site-consent { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; margin: 0; padding-block: 6px; font-size: 14px; line-height: 1.45; color: var(--c-text-2); cursor: pointer; }
+html.lux .site-consent input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--c-accent); }
 html.lux :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]), select, textarea) { border-radius: var(--r-sm); background: var(--lux-raised); border-color: var(--c-line-control); color: var(--c-text); }
 html.lux :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]), select, textarea)[aria-invalid="true"] { border-color: var(--c-danger-text); }
 
@@ -98,7 +114,7 @@ html.lux #site-dialog:has(.dialog-confirm) { max-width: 480px; padding: 32px 28p
 .lux-more__arrow { display: inline-block; font-size: 20px; line-height: 1; transition: transform 160ms var(--ease-out); }
 .lux-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 16px; color: var(--c-text-3); font-size: 15px; text-decoration: none; transition: color 160ms ease; }
 html.lux .lux-back + .site-masthead { padding-top: clamp(24px, 3cqi, 40px); }
-html.lux.vis :is(h1, h2, h3, .cabinet-metric dd, .lux-hero__next, .lux-voice__cap p, .club-menu a, .give-amount, .camp-meter__sum b, .camp-numbers b) { font-weight: 400 !important; }
+html.lux.vis :is(h1, h2, h3, .cabinet-metric dd, .lux-hero__next, .lux-voice__cap p, .club-menu a, .club-menu button, .give-amount, .camp-meter__sum b, .camp-numbers b, .camp-steps__n, .camp-hero__sub, .camp-teaser__sub, .lux-cover--law span) { font-weight: 400 !important; }
 html.vis .lux-disclosure > summary::after { color: var(--vis-fg); font-weight: 400; }
 html.lux.vis .lux-btn.lux-btn--ghost[aria-pressed="true"] { background-color: var(--vis-fg) !important; color: var(--vis-bg) !important; }
 html.lux.vis :is(.dpo-starts-grid article:has(a:focus-visible), .site-checkbox:has(input:focus-visible)) { outline-color: var(--vis-fg); }
@@ -191,7 +207,9 @@ html.lux #toast { border-radius: 999px; background: var(--lux-ink); color: var(-
   html.lux .club-header__cta--ghost:hover { background: var(--lux-hover); }
   .lux-btn:hover, html.lux .site-primary:hover { background: var(--p-ohra-hover); }
   html.lux .lux-link:hover { color: var(--c-text); text-decoration-color: currentColor; }
-  .lux-btn--ghost:hover { background: var(--lux-hover); }
+  .lux-btn--ghost:hover,
+  html.lux button:not([class]):not([data-action="close-toast"]):not([data-action="close-dialog"]):not([data-search-close]):not([data-action="vision"]):not([data-action^="vision-"]):not([data-action="cookies"]):hover { background: var(--lux-hover); }
+  html.lux :not(.office-more__menu) > button.site-danger:hover { background: color-mix(in srgb, var(--c-danger-text) 14%, transparent); }
   .lux-btn--danger:hover { background: var(--c-danger-text); opacity: 0.9; }
   .lux-btn--ghost[aria-pressed="true"]:hover { background: var(--c-text); }
   .lux-more:hover { text-decoration-color: currentColor; }

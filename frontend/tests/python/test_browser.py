@@ -1636,6 +1636,11 @@ def test_hero_progress_reaches_only_its_readers(chromium, site):
     context.add_init_script("localStorage.setItem('club_cookie_consent','essential');")
     page = context.new_page()
     page.goto("/")
+    assert page.evaluate(
+        "document.querySelector('.lux-hero').offsetHeight === document.querySelector('.lux-hero__stage').offsetHeight"
+    )
+    site[1]["/pages/home"] = {**site[1]["/pages/home"], "blocks": {"hero": {"subtitle": "Сообщество на всю жизнь."}}}
+    page.goto("/")
     page.evaluate("scrollTo(0, 400)")
     word = page.locator(".lux-hero__word--l")
     page.wait_for_function(
@@ -1875,7 +1880,7 @@ def test_cabinet_stats_and_sections(page, site, width):
     stats = page.locator(".cabinet-metrics")
     expect(stats.locator("dt")).to_have_text(["Уровень", "Баллы", "Скидка выпускника", "Достижения"])
     expect(stats.locator(".cabinet-metric__note")).to_have_text(
-        ["До уровня «Друг клуба» осталось баллов: 100", "на программы ДПО"]
+        ["До уровня «Друг клуба» осталось баллов: 100", "на сайте Центра ДПО"]
     )
     for link in page.get_by_role("navigation", name="Разделы кабинета").get_by_role("link").all():
         assert link.bounding_box()["height"] >= 44
@@ -2327,7 +2332,7 @@ def test_bottom_tabs_share_width_and_mark_current_tab(page, width):
     tabs = page.get_by_role("navigation", name="Основные разделы")
     links = tabs.get_by_role("link")
     expect(page.locator(".club-header__burger")).to_be_visible()
-    expect(links).to_have_text(["Клуб", "Дополнительное образование", "События", "Кабинет"])
+    expect(links).to_have_text(["Клуб", "Обучение", "События", "Кабинет"])
     expect(tabs.get_by_role("link", name="События", exact=True)).to_have_attribute("aria-current", "page")
     expect(tabs.locator("[aria-current]")).to_have_count(1)
     boxes = [links.nth(index).bounding_box() for index in range(links.count())]
@@ -2798,10 +2803,9 @@ def test_paused_join_page_keeps_card_layout(page, site, width):
     page.set_viewport_size({"width": width, "height": 900})
     page.goto("/join")
     notice = page.locator("[data-join-paused]")
-    expect(notice).to_contain_text("Раздел в разработке.")
-    expect(notice.get_by_role("link", name="нашем канале в Telegram")).to_have_attribute(
-        "href", "https://t.me/AlumniLawHSE"
-    )
+    expect(notice).to_contain_text("Прием новых заявок временно приостановлен, пока мы обновляем правила клуба.")
+    expect(notice.get_by_role("link", name="Telegram")).to_have_attribute("href", "https://t.me/AlumniLawHSE")
+    expect(notice.get_by_role("link", name="MAX")).to_have_attribute("href", "https://max.ru/channel_alumni")
     expect(page.locator("form[data-registration]")).to_have_count(0)
     expect(page.locator(".club-auth__aside")).to_have_count(0)
     card = page.locator(".club-auth__card .site-panel").bounding_box()
@@ -4978,4 +4982,29 @@ def test_home_goals_stack_left_with_plain_numbers_and_larger_type(chromium, site
     assert size >= 20, size
     marker = page.locator(".lux-goals li").first.evaluate("node => getComputedStyle(node, '::before').content")
     assert "decimal-leading-zero" not in marker and "01" not in marker, marker
+    context.close()
+
+
+def test_p0_vision_dialogs_consent_cart_and_campaign_cascade(chromium, site):
+    site[1]["/campaigns/intensive"] = SITE_CAMPAIGN
+    context = chromium.new_context(base_url=site[0], viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    context.add_init_script("localStorage.setItem('club_cookie_consent','essential');")
+    page = context.new_page()
+    page.goto("/portfolio/club-one")
+    consent = page.locator(".portfolio-application .site-consent").first
+    box_input = consent.locator("input").bounding_box()
+    box_span = consent.locator("span").bounding_box()
+    assert box_input and box_span and box_span["x"] > box_input["x"] + box_input["width"]
+    page.goto("/give/intensive")
+    day_border = page.locator("details.camp-day__body").first.evaluate("node => getComputedStyle(node).borderTopWidth")
+    faq_pad = page.locator(".camp-faq details").first.evaluate("node => getComputedStyle(node).paddingTop")
+    assert day_border == "0px" and faq_pad == "0px", (day_border, faq_pad)
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.goto("/")
+    badge = page.locator(".club-header__cart .club-header__count")
+    assert badge.evaluate("node => getComputedStyle(node).display") == "none"
+    page.evaluate("document.documentElement.classList.add('vis'); document.documentElement.dataset.visScheme = 'bw';")
+    page.locator(".club-header__tools a[href='/search']").click()
+    dialog_bg = page.locator("#search-dialog").evaluate("node => getComputedStyle(node).backgroundColor")
+    assert dialog_bg == "rgb(255, 255, 255)", dialog_bg
     context.close()

@@ -10,6 +10,7 @@ CURRENCY = "RUB"
 KOPECKS = 100
 LOGO = "/icon-512.png"
 TELEGRAM_CHANNEL = "https://t.me/AlumniLawHSE"
+MAX_CHANNEL = "https://max.ru/channel_alumni"
 FACULTY_NAME = "Факультет права НИУ ВШЭ"
 FACULTY_URL = "https://pravo.hse.ru/"
 PODCAST_TITLE = "Подкасты клуба и факультета"
@@ -57,7 +58,7 @@ def organization(site_url, operator):
             "address": compact(
                 {"@type": "PostalAddress", "streetAddress": operator.get("address"), "addressCountry": COUNTRY}
             ),
-            "sameAs": [TELEGRAM_CHANNEL],
+            "sameAs": [TELEGRAM_CHANNEL, MAX_CHANNEL],
         }
     )
 

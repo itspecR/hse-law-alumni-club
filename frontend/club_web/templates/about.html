@@ -3,6 +3,7 @@
 <main id="main" class="site-article">
 <h1>{{ about.title }}</h1>
 <div class="site-prose site-rich">{{ about.body|rich_text }}</div>
+{% if not registration_open %}<p class="site-prose">Прием новых заявок временно приостановлен, пока мы&nbsp;обновляем правила клуба. О&nbsp;запуске сообщим в&nbsp;каналах клуба в&nbsp;<a href="{{ telegram_channel }}" target="_blank" rel="noopener noreferrer">Telegram</a> и&nbsp;<a href="{{ max_channel }}" target="_blank" rel="noopener noreferrer">MAX</a>.</p>{% endif %}
 <nav class="site-actions" aria-label="Что дальше">
 <a href="/give" class="foc lux-btn">Добровольный взнос</a>
 {% if registration_open %}<a href="/join" class="foc lux-btn lux-btn--ghost" data-member-link>Вступить в клуб</a>{% endif %}

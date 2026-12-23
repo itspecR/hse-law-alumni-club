@@ -9,7 +9,7 @@ TABS = (
 )
 TABS_WITHOUT_DPO = (
     ("/", "Клуб", "home"),
-    ("/portfolio", "Дополнительное образование", "programs"),
+    ("/portfolio", "Обучение", "programs"),
     ("/events", "События", "events"),
     ("/lk", "Кабинет", "profile"),
 )

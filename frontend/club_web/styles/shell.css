@@ -132,6 +132,9 @@
   line-height: 16px;
   text-align: center;
 }
+.club-header__count:empty {
+  display: none;
+}
 .club-header__cta {
   margin-left: 8px;
 }

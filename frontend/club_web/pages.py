@@ -39,7 +39,7 @@ from club_web.office import (
 )
 from club_web.pricing import discount_tiers, member_prices
 from club_web.registration import registration_open
-from club_web.schema import TELEGRAM_CHANNEL
+from club_web.schema import MAX_CHANNEL, TELEGRAM_CHANNEL
 from club_web.search import search_groups
 from club_web.tabs import mobile_tabs
 
@@ -666,15 +666,31 @@ async def cart_page(page):
     await load("cart", "/cart", {"items": [], "subtotal": 0})
 
 
-def open_answers(answers):
-    return [answer for answer in answers if features.link_shown(answer["anchor"])]
+JOIN_PAUSED_FAQ_TEXT = (
+    "Прием новых заявок временно приостановлен, пока мы обновляем правила клуба. "
+    "О запуске сообщим в каналах клуба в Telegram и MAX."
+)
+
+
+def open_answers(answers, registration_open=True):
+    items = []
+    for answer in answers:
+        if not features.link_shown(answer["anchor"]):
+            continue
+        if answer.get("id") == "join" and not registration_open:
+            items.append(
+                {**answer, "text": JOIN_PAUSED_FAQ_TEXT, "anchor": TELEGRAM_CHANNEL, "link": "Канал клуба в Telegram"}
+            )
+            continue
+        items.append(answer)
+    return items
 
 
 async def support_page(page):
     data, load = page.data, page.load
     await load("support", "/support/config", {"enabled": False})
     faq = resource("faq-data.json")
-    data["faq"] = {**faq, "answers": open_answers(faq["answers"])}
+    data["faq"] = {**faq, "answers": open_answers(faq["answers"], data["registration_open"])}
 
 
 async def give_page(page):
@@ -859,6 +875,7 @@ async def context(api, path, params, authorized=False):
         "domain": resource("domain-data.json"),
         "legal": resource("legal-data.json"),
         "telegram_channel": TELEGRAM_CHANNEL,
+        "max_channel": MAX_CHANNEL,
     }
     data["reason_labels"] = {
         **{rule["reason"]: rule["description"] for rule in data["domain"]["point_rules"]},
