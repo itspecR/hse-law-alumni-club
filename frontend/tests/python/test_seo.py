@@ -384,7 +384,7 @@ async def test_giving_is_told_as_support_and_contribution():
         home = (await client.get("/")).text
     assert GIVE_LEDE in give and GIVE_LEDE in home
     assert "Образовательные интенсивы, наставничество и&nbsp;карьерные проекты" in give
-    assert "Совместные инициативы, которые укрепляют связь поколений" in give
+    assert "Общие проекты выпускников, студентов и&nbsp;факультета." in give
     assert "<p>Встречи выпускников, конференции и&nbsp;семинары.</p>" in give
     for old in ("стажировки", "формы обучения", "идут на&nbsp;развитие факультета"):
         assert old not in give and old not in home
@@ -461,7 +461,7 @@ async def test_home_tells_about_yearly_meetings():
     async with site() as client:
         home = (await client.get("/")).text
     block = home.split('id="lux-meet-title"')[1].split("</section>")[0]
-    first = '<p class="lux-lede">Каждый год клуб собирает выпускников разных лет на&nbsp;традиционную встречу.</p>'
+    first = '<p class="lux-lede">Каждый год выпускники разных лет собираются на&nbsp;общей встрече.</p>'
     assert first in block and block.index(first) < block.index("27&nbsp;февраля 2026&nbsp;года")
 
 
@@ -469,7 +469,7 @@ async def test_tab_titles_follow_one_order():
     async with site() as client:
         podcasts = (await client.get("/podcasts")).text
         give = (await client.get("/give")).text
-    assert "<title>Подкасты - Клуб выпускников факультета права НИУ ВШЭ</title>" in podcasts
+    assert "<title>Подкасты клуба и факультета - Клуб выпускников факультета права НИУ ВШЭ</title>" in podcasts
     assert "<title>Внести вклад в развитие факультета - Клуб выпускников факультета права НИУ ВШЭ</title>" in give
 
 

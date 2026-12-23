@@ -70,7 +70,7 @@
 <a href="/">На главную</a>
 </div>
 {% if path=='/confirm' %}
-<template id="confirmed"><section class="site-empty" role="status"><h2 class="site-empty__title">Почта подтверждена</h2><p>Теперь мы проверим, что вы выпускник факультета. Обычно это 1-2 рабочих дня, о решении напишем на почту. Пока можно войти в кабинет и добавить фото.</p><a class="site-primary" href="/lk">Войти в кабинет</a></section></template>
+<template id="confirmed"><section class="site-empty" role="status"><h2 class="site-empty__title">Почта подтверждена</h2><p>Теперь мы проверим статус выпускника. Обычно это 1-2 рабочих дня, о решении напишем на почту. Пока можно войти в кабинет и добавить фото.</p><a class="site-primary" href="/lk">Войти в кабинет</a></section></template>
 <details class="lux-disclosure">
 <summary>Код подтверждения не пришел?</summary>
 <form data-api="/auth/resend-confirmation" data-success="Если заявка с этой почтой ожидает подтверждения, новый код придет на этот адрес. Повторно код можно запросить через минуту.">{{ field('email','Почта для нового кода',type='email',remember=true) }}<button>Отправить код</button>

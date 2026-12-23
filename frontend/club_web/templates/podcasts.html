@@ -18,7 +18,7 @@
 <main id="main" class="site-container podcasts-page">
 <header class="site-masthead">
 <h1>Подкасты клуба и факультета</h1>
-{% if items %}<p>Пробный выпуск открыт всем, остальные доступны по подписке на год.</p>{% endif %}
+{% if items %}<p>Выпуски подкастов клуба и факультета права НИУ&nbsp;ВШЭ.</p>{% endif %}
 </header>
 {% if items %}
 {{ subscription() }}
@@ -29,7 +29,7 @@
 <img src="{{ item.cover|media }}" alt="{{ item.title }}" width="480" height="480" loading="lazy">
 {% endif %}
 <div>
-<span class="club-caps">{{ 'Пробный выпуск' if item.is_free else 'По подписке' }} · {{ item.duration or '' }}</span>
+<span class="club-caps">{{ 'Пробный выпуск' if item.is_free else 'По подписке' }}{% if item.duration %} · {{ item.duration }}{% endif %}</span>
 <h2>
 <a href="/podcasts/{{ item|address }}">{{ item.title }}</a>
 </h2>
@@ -38,7 +38,7 @@
 {% endfor %}
 </div>
 {% else %}
-{{ empty('Скоро первые выпуски', 'Готовим первые выпуски подкаста. Анонсы публикуем в Telegram-канале клуба, подписка откроется вместе с первыми выпусками. По вопросам пишите на почту.', telegram_channel, 'Канал клуба в Telegram', legal.operator.email) }}
+{{ empty('Скоро первые выпуски', 'Готовим первые выпуски подкаста. Анонсы публикуем в Telegram-канале клуба. По вопросам пишите на почту.', telegram_channel, 'Канал клуба в Telegram', legal.operator.email) }}
 {% endif %}
 </main>
 {% endblock %}

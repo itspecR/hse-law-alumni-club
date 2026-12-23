@@ -395,7 +395,7 @@ async function updateCartCount() {
 function checkoutReceipt(result) {
   const section = element("main", undefined, { id: "main", class: "site-article" });
   const heading = element("h1", "Заявка " + result.number + " принята", { tabindex: "-1" });
-  section.append(heading, element("p", "Мы проверим состав и сумму заявки и свяжемся с вами по указанным контактам."), element("p", "Предварительная сумма " + rubles(result.total_estimate)));
+  section.append(heading, element("p", "Мы проверим состав и сумму заявки и свяжемся с вами."), element("p", "Предварительная сумма " + rubles(result.total_estimate)));
   if (!result.notified?.ok) section.append(notNotifiedNote());
   const payment = safeLink(result.payment_url, true);
   if (payment) section.append(element("a", "Оплатить через ЮKassa", { href: payment, class: "site-primary" }));
@@ -447,10 +447,10 @@ function markApplicationSent() {
 
 function applicationReceipt(form, result) {
   const receipt = element("div", undefined, { role: "status", class: "portfolio-receipt", tabindex: "-1" });
-  receipt.append(element("h3", "Заявка " + result.number + " принята"), element("p", "Участников: " + result.participants + " · " + estimateText(form, result.total_estimate).toLowerCase()));
-  if (result.starts_on) receipt.append(element("p", "Старт потока: " + (form.querySelector("[name='cohort_id']:checked")?.dataset.start || result.starts_on)));
+  receipt.append(element("h3", "Заявка " + result.number + " принята"), element("p", "Участников " + result.participants + " · " + estimateText(form, result.total_estimate).toLowerCase()));
+  if (result.starts_on) receipt.append(element("p", "Старт потока " + (form.querySelector("[name='cohort_id']:checked")?.dataset.start || result.starts_on)));
   if (result.message) receipt.append(element("p", result.message));
-  receipt.append(element("p", "Мы свяжемся с вами по указанным контактам, чтобы согласовать договор и оплату."));
+  receipt.append(element("p", "Мы свяжемся с вами, чтобы согласовать договор и оплату."));
   if (!result.notified?.ok) receipt.append(notNotifiedNote());
   form.replaceWith(receipt);
   markApplicationSent();
@@ -559,7 +559,7 @@ async function perform(target, body) {
     if (target.dataset.login && result.code_required) {
       showStaffCode(target, body.email, result.sent);
     } else if (target.dataset.login) {
-      if (!result.token) throw new Error("Не удалось подтвердить вход.");
+      if (!result.token) throw new Error("Не удалось подтвердить вход. Попробуйте войти снова.");
       if (!store(target.dataset.login === "office" ? officeKey : memberKey, result.token)) throw new Error("Не удалось сохранить вход. Разрешите хранилище браузера.");
       const next = new URLSearchParams(location.search).get("next");
       if (next?.startsWith("/") && !next.startsWith("//") && !/[\\\x00-\x20]/.test(next)) location.href = url(next);
@@ -642,7 +642,7 @@ function reading(strict = false) {
     const prefixes = { change: "changes", program: "dpo", portfolio: "portfolio", podcast: "podcasts", event: "events", news: "news", merch: "merch" };
     const clean = values => [...new Map((Array.isArray(values) ? values : []).filter(item => item && Object.hasOwn(prefixes, item.kind) && /^[\w-]{1,200}$/.test(item.id) && typeof item.title === "string" && item.title.trim() && item.title.length <= 1000 && item.path === "/" + prefixes[item.kind] + "/" + item.id && Number.isFinite(item.at) && item.at > 0).map(item => [item.path, item])).values()];
     return { saved: clean(parsed.saved).slice(0, 200), recent: clean(parsed.recent).slice(0, 12), read: Array.isArray(parsed.read) ? parsed.read.filter(value => /^\/changes\/[\w-]{1,200}$/.test(value)).slice(0, 500) : [] };
-  } catch { if (strict) throw new Error("Сохраненные материалы повреждены. Выгрузите данные браузера перед очисткой хранилища."); return { saved: [], recent: [], read: [] }; }
+  } catch { if (strict) throw new Error("Сохраненные материалы повреждены. Очистите данные сайта в настройках браузера и обновите страницу."); return { saved: [], recent: [], read: [] }; }
 }
 
 function writeReading(data) {
@@ -656,7 +656,7 @@ function emptyState(title) {
   return box;
 }
 
-const READING_KINDS = { portfolio: "Интенсив", program: "Программа ДПО", news: "Новость", change: "Изменение в праве", podcast: "Подкаст", event: "Событие", merch: "Мерч" };
+const READING_KINDS = { portfolio: "Дополнительное образование", program: "Программа ДПО", news: "Новость", change: "Изменение в праве", podcast: "Подкаст", event: "Событие", merch: "Мерч" };
 const savedDate = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Moscow" });
 
 function readingRow(item, removable) {
@@ -689,7 +689,7 @@ function renderReading() {
     const kind = document.querySelector("[data-reading-kind]")?.value;
     const query = (document.querySelector("[data-reading-search]")?.value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
     const items = list.dataset.readingList === "recent" ? data.recent.slice(0, 4) : data.saved.filter(item => (!kind || item.kind === kind) && item.title.toLocaleLowerCase("ru").replace(/ё/g, "е").includes(query));
-    if (!items.length) list.append(emptyState(list.dataset.readingList === "saved" && data.saved.length ? "По выбранным условиям ничего не найдено" : "Материалов пока нет"));
+    if (!items.length) list.append(emptyState(list.dataset.readingList === "saved" ? (data.saved.length ? "По выбранным условиям ничего не найдено" : "Сохраненных материалов пока нет") : "История чтения пуста"));
     for (const item of items) list.append(readingRow(item, list.dataset.readingList === "saved"));
   });
   document.querySelectorAll("[data-reading-path]").forEach(article => { article.hidden = !!document.querySelector("[data-unread-filter]")?.checked && data.read.includes(article.dataset.readingPath); });
@@ -986,7 +986,7 @@ document.addEventListener("click", async event => {
       audio.currentTime = Math.max(0, Math.min(audio.duration || 0, audio.currentTime + (action === "audio-back" ? -15 : 15)));
     } else if (action === "video") {
       const href = safeLink(target.dataset.video);
-      if (!href || new URL(href).hostname !== "rutube.ru") throw new Error("Видео недоступно.");
+      if (!href || new URL(href).hostname !== "rutube.ru") throw new Error("Видео недоступно. Попробуйте обновить страницу позже.");
       target.replaceWith(element("iframe", undefined, { src: href, title: "Видео подкаста", allow: "fullscreen", allowfullscreen: "", loading: "lazy", class: "site-video" }));
     } else if (action === "leave-mini") {
       sessionStorage.removeItem("club_telegram_preview"); sessionStorage.removeItem("club_pwa"); location.href = url("");

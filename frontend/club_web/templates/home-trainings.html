@@ -18,7 +18,7 @@
 {% endfor %}
 </div>
 {% else %}
-{{ empty('Программ пока нет', 'Когда откроется набор, программа появится здесь.') }}
+{{ empty('Программ пока нет', 'Когда откроется набор, программы появятся здесь. Анонсы выходят в Telegram-канале клуба.', telegram_channel, 'Канал клуба в Telegram') }}
 {% endif %}
 {% if club_programs or 'portfolio' in load_errors %}<a href="/portfolio" class="foc lux-more">Все программы <span class="lux-more__arrow" aria-hidden="true">›</span></a>{% endif %}
 </div>

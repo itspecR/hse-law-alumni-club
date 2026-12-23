@@ -614,7 +614,7 @@ async def test_home_texts_follow_glossary(browser_client, dpo):
         "<h3>Кабинет</h3><p>В&nbsp;кабинете появятся запись на&nbsp;события, список однокурсников, "
         "ваши заявки, баллы и&nbsp;достижения.</p>" in page
     )
-    assert "Скидка 15% с&nbsp;уровня «Знаток», от&nbsp;500&nbsp;баллов. Личная скидка" in page
+    assert "Скидка 15% с&nbsp;уровня «Знаток», от&nbsp;500&nbsp;баллов. Индивидуальная скидка" in page
     assert "Амбассадор" not in page
     home = (Path(club_web.__file__).parent / "templates/home.html").read_text()
     assert re.findall(".{0,40}[ёЁ–—].{0,20}", home) == []
@@ -1003,7 +1003,7 @@ async def test_portfolio_pages_show_club_program_without_cart(browser_client):
     assert 'data-api="/cart"' not in listing.text
     card = await browser_client.get("/portfolio/club-one")
     assert card.status_code == 200
-    for text in ("Анна Вымышленная", "Тренер", "Компетенции", "Подготовка позиции", "Коммуникация", "Мест в группе"):
+    for text in ("Анна Вымышленная", "Тренер", "Компетенции", "Подготовка позиции", "Каналы связи", "Мест в группе"):
         assert text in card.text
     assert "Сертификат об обучении" in card.text and 'data-reading-kind="portfolio"' in card.text
     assert 'data-api="/cart"' not in card.text and 'href="#application"' in card.text
@@ -1035,7 +1035,7 @@ async def test_portfolio_program_page_leads_with_facts_and_price():
     for label, value in (("Формат", "Смешанный"), ("Начало", "1 декабря 2026"), ("Свободных мест", "17")):
         assert f"<span>{label}</span></dt><dd>{value}</dd>" in hero
     panel = page[page.index('class="site-panel portfolio-buy"') : page.index('class="portfolio-body"')]
-    assert '<p class="lux-price">45\u00a0000 ₽</p>' in panel and "<p>Промокод на скидку вводится в заявке.</p>" in panel
+    assert '<p class="lux-price">45\u00a0000 ₽</p>' in panel and "<p>Промокод можно указать в заявке ниже.</p>" in panel
     assert "Цена выпускника" not in page and "выпускникам от" not in page
     assert page.count('class="portfolio-points__icon"') == 3 and "<li>Telegram-чат группы</li>" in page
     assert '<span class="portfolio-trainer__initials" aria-hidden="true">АВ</span>' in page
@@ -1131,7 +1131,7 @@ async def test_dpo_merch_and_cart_texts_follow_glossary(browser_client, dpo):
     )
     assert '<span class="lux-sr"> о товаре «Сумка клуба»</span>' in merch
     assert "Скидка выпускника на программы ДПО" not in cart
-    assert "Скидка выпускника на мерч не распространяется." in cart
+    assert "Скидка выпускника на мерч не действует." in cart
     templates = Path(club_web.__file__).parent / "templates"
     for name in ("catalog.html", "cart.html", "product.html"):
         assert re.findall(".{0,40}[ёЁ–—].{0,20}", (templates / name).read_text()) == [], name
@@ -1244,10 +1244,10 @@ async def test_events_podcasts_news_search_saved_texts_follow_glossary(browser_c
         path: (await browser_client.get(path)).text for path in ("/events", "/podcasts", "/news", "/search", "/saved")
     }
     assert "<p>Баллы за участие: 60</p>" in pages["/events"] and "Файл для календаря (.ics)</a>" not in pages["/events"]
-    assert "<p>Пробный выпуск открыт всем, остальные доступны по подписке на год.</p>" in pages["/podcasts"]
+    assert "<p>Выпуски подкастов клуба и факультета права НИУ&nbsp;ВШЭ.</p>" in pages["/podcasts"]
     assert 'id="podcast-subscription"' in pages["/podcasts"]
     assert '<span class="club-caps">Пробный выпуск · 30:00</span>' in pages["/podcasts"]
-    assert "<p>Новости факультета и клуба.</p>" in pages["/news"]
+    assert "<p>События, объявления и материалы факультета права и клуба.</p>" in pages["/news"]
     assert "<h1>Поиск по сайту</h1>" in pages["/search"] and "<h1>Сохраненное</h1>" in pages["/saved"]
     templates = Path(club_web.__file__).parent / "templates"
     for name in (
@@ -1347,7 +1347,7 @@ async def test_cabinet_groups_achievements_into_strip_and_grid():
     grid = cabinet.split('<ul class="cabinet-achievements">')[1].split("</ul>")[0]
     assert grid.count("<details") == len(items) and "Описание Цель 4" in grid
     empty = await cabinet_page(PROFILE)
-    assert "Достижения появятся по мере участия в клубе." in empty and "Ближайшие достижения" not in empty
+    assert "Достижений пока нет" in empty and "Ближайшие достижения" not in empty
 
 
 async def test_push_button_and_broadcast_stay_hidden_until_switch_is_on(browser_client, monkeypatch):
@@ -1371,7 +1371,7 @@ async def test_pending_cabinet_offers_education_document_only_when_server_allows
     assert '<form data-api="/me/education-document" data-file>' in form
     assert 'accept="application/pdf,image/jpeg,image/png,image/webp" required' in form
     assert "<button>Приложить документ</button>" in form and "Удалить документ" not in form
-    assert "Файл увидит только администратор клуба. После решения по заявке файл удаляется." in form
+    assert "Файл увидит только администратор клуба. После решения по заявке мы удалим файл." in form
     attached = {**pending, "education_upload": True, "education_document": True}
     form = (await cabinet_page({**PROFILE, "alumni": attached})).split('<div class="cabinet-document">')[1]
     assert "Документ приложен. Новый файл заменит прежний." in form and "<button>Заменить документ</button>" in form
@@ -1414,7 +1414,7 @@ async def test_join_cabinet_and_profile_texts_follow_glossary(browser_client):
     assert "Пароль, не меньше 8 символов" in join and ">Отправить заявку</button>" in join
     level = {"level_title": "Выпускник", "points": 123, "discount": 10, "next_level": "Друг клуба", "to_next": 77}
     cabinet = await cabinet_page({**PROFILE, "level": level})
-    assert "До уровня «Друг клуба» осталось баллов: 77" in cabinet and "Скидка выпускника</dt>" in cabinet
+    assert "Еще 77 баллов до уровня «Друг клуба»" in cabinet and "Скидка выпускника</dt>" in cabinet
     assert '<dd>10%<span class="cabinet-metric__note">на сайте Центра ДПО</span></dd>' in cabinet
     assert re.search(r'href="#community">.*?Однокурсники</a>', cabinet, re.DOTALL) and "<h2>Обзор</h2>" in cabinet
     assert "Ближайшее событие</h3>" in cabinet and "Ближайших событий пока нет." in cabinet
@@ -1433,7 +1433,7 @@ async def test_portfolio_texts_follow_glossary(browser_client):
     header = '<header class="site-masthead">\n<h1>Образовательные интенсивы для юристов</h1>\n</header>'
     assert header in listing and "Факультет права помогает выпускникам" not in listing
     assert '<span class="lux-sr"> о программе «' in listing
-    assert "Промокод на скидку вводится в заявке." in card and "из двух скидок" not in card
+    assert "Промокод можно указать в заявке ниже." in card and "из двух скидок" not in card
     assert "Платить на сайте не нужно. Мы свяжемся с вами" in card
     assert '<input type="checkbox" name="consent_pdn" required><span>Даю <a' in card
     assert '<input type="checkbox" name="consent_terms" required><span>Соглашаюсь с <a' in card
@@ -1529,7 +1529,7 @@ async def test_login_search_and_mini_texts_follow_glossary(browser_client, mini_
     assert 'class="foc club-chrome-icon-btn club-header__cart"' in login
     assert '<span class="club-header__count" data-cart-count></span>' in login
     search = (await browser_client.get("/search")).text
-    assert search.count("<label>Дополнительное образование, события, новости, подкасты<input") == 2
+    assert search.count("<label>Поиск по программам, событиям, новостям и подкастам<input") == 2
     assert "<p>Баллы, заявки и скидка выпускника.</p>" in (await browser_client.get("/tg")).text
 
 
@@ -1666,7 +1666,7 @@ async def test_give_directions_describe_distinct_programs_and_community_projects
         in page
     )
     assert "<h3>Развитие сообщества</h3>" in page
-    assert "Совместные инициативы, которые укрепляют связь поколений и&nbsp;сотрудничество с&nbsp;факультетом." in page
+    assert "Общие проекты выпускников, студентов и&nbsp;факультета." in page
     assert "<h3>Традиции факультета</h3>" in page
     assert "Учебный процесс и&nbsp;исследования" not in page and "Студенты и&nbsp;преподаватели" not in page
 
@@ -1732,7 +1732,7 @@ async def test_give_is_reachable_from_footer_about_and_home_without_header_butto
 
 async def test_give_thanks_is_generic_and_hidden_from_search(browser_client):
     page = (await browser_client.get("/give/thanks?d=DON-2026-000001")).text
-    assert "<h1" in page and "Спасибо!" in page and "DON-2026-000001" not in page
+    assert "<h1" in page and "Спасибо за&nbsp;поддержку" in page and "DON-2026-000001" not in page
     assert 'content="noindex,nofollow"' in page
 
 
@@ -2090,7 +2090,7 @@ async def test_campaign_page_shows_story_meter_and_campaign_form(browser_client)
     story, support = page.index('id="camp-story"'), page.index('id="camp-support"')
     assert story < page.index('id="camp-faq-title"') < support < page.index('id="camp-goal-title"')
     hero = page.split('<div class="camp-hero__acts">', 1)[1].split("</div>", 1)[0]
-    assert '<a href="#camp-story" class="foc lux-btn">О тренинге</a>' in hero
+    assert '<a href="#camp-story" class="foc lux-btn">О программе</a>' in hero
     assert '<a href="#camp-support" class="foc lux-btn lux-btn--ghost">Поддержать сбор</a>' in hero
     assert 'content="index,follow"' in page
 
@@ -2749,10 +2749,75 @@ async def test_p1_menu_aria_current_disclosures_empty_portfolio_saved_and_give_l
     ).text
     community = cabinet_page.split('id="community"', 1)[1].split("</section>", 1)[0]
     assert '<ul class="cabinet-people">' not in community
-    assert "Однокурсники появятся после подтверждения их заявок." in community
+    assert "Однокурсников пока нет" in community
 
     saved_page = (await rendered("/saved", {})).text
     assert "data-reading-filters" in saved_page
     assert 'value="program"' not in saved_page
     recent_section = saved_page.split("<h2>Продолжить чтение</h2>", 1)[1].split("</section>", 1)[0]
     assert 'data-action="clear-reading"' in recent_section
+
+
+async def test_p1_p2_copy_polish_and_empty_markup():
+    import json
+
+    news = (
+        await rendered(
+            "/news",
+            {"/news": (200, [{"id": "n1", "slug": "one", "title": "Новость", "published_at": "2026-10-01T10:00:00Z"}])},
+        )
+    ).text
+    assert "<p></p>" not in news
+
+    search = (
+        await rendered(
+            "/search?q=%D0%BD%D0%B5%D1%81%D1%83%D1%89%D0%B5%D1%81%D1%82%D0%B2%D1%83%D1%8E%D1%89%D0%B8%D0%B9", {}
+        )
+    ).text
+    assert '<nav aria-label="Разделы клуба">' not in search
+
+    podcasts = (
+        await rendered(
+            "/podcasts",
+            {
+                "/podcasts": (
+                    200,
+                    {"items": [{"id": "p1", "slug": "ep-1", "title": "Выпуск 1", "is_free": True, "duration": ""}]},
+                )
+            },
+        )
+    ).text
+    assert '<span class="club-caps">Пробный выпуск</span>' in podcasts
+
+    out_of_stock = (
+        await rendered(
+            "/merch/sold-out",
+            {
+                "/products": (
+                    200,
+                    [{"id": "m1", "slug": "sold-out", "title": "Толстовка", "price": 500000, "stock": 0}],
+                )
+            },
+        )
+    ).text
+    assert ">Нет в наличии</button>" in out_of_stock
+
+    event = {
+        "id": "ev-ext",
+        "slug": "ext-conf",
+        "title": "Внешняя конференция",
+        "starts_at": "2027-05-10T10:00:00Z",
+        "format": "offline",
+        "location": "Москва",
+        "description": "Описание",
+        "points": 50,
+        "reg_url": "https://example.org/register",
+        "status": "published",
+    }
+    event_page = (await rendered("/events/ext-conf", {"/events": (200, [event])})).text
+    assert "Зарегистрироваться ↗" in event_page
+
+    templates_json = json.loads((Path(club_web.__file__).parents[2] / "data/campaign-templates.json").read_text())
+    record = templates_json["intensive"]["record"]
+    assert "Тестовая цель" not in record["goal_text"]
+    assert record["results_title"] == "Что вы отработаете за день"

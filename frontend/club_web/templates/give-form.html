@@ -49,7 +49,7 @@
 <button class="foc lux-btn give-submit" data-give-submit{% if not donation.enabled %} disabled{% endif %}>Пожертвовать <span data-give-label>{{ give_chosen|rub }}</span></button>
 {% if donation.enabled %}
 <p class="give-hint give-hint--center" data-give-hint="card"{% if give_method != 'card' %} hidden{% endif %}>Перевод картой на&nbsp;странице ЮKassa. Клуб не&nbsp;получает и&nbsp;не&nbsp;хранит данные карты.</p>
-<p class="give-hint give-hint--center" data-give-hint="transfer"{% if give_method != 'transfer' %} hidden{% endif %}>Перевод по&nbsp;реквизитам: покажем QR-код для приложения банка и&nbsp;пришлем реквизиты на&nbsp;почту.</p>
+<p class="give-hint give-hint--center" data-give-hint="transfer"{% if give_method != 'transfer' %} hidden{% endif %}>Перевод по&nbsp;реквизитам. Покажем QR-код для приложения банка и&nbsp;пришлем реквизиты на&nbsp;почту.</p>
 {% elif not load_errors.donation %}
 <p class="give-status" role="status">Прием пожертвований картой и&nbsp;переводом по&nbsp;реквизитам на&nbsp;сайте пока не&nbsp;подключен.</p>
 {% endif %}
@@ -59,7 +59,7 @@
 <section class="lux-tile give-transfer" data-give-transfer aria-labelledby="give-transfer-title" tabindex="-1" hidden>
 <h2 class="give-transfer__title" id="give-transfer-title">Переведите <span data-transfer-amount></span></h2>
 <img class="give-transfer__qr" data-transfer-qr width="240" height="240" alt="QR-код для перевода пожертвования">
-<p class="give-hint">Откройте приложение банка и&nbsp;отсканируйте код в&nbsp;разделе оплаты по&nbsp;QR-коду. Если сайт открыт на&nbsp;телефоне, сохраните код или введите реквизиты вручную.</p>
+<p class="give-hint">Откройте приложение банка и&nbsp;отсканируйте код в&nbsp;разделе перевода по&nbsp;QR-коду. Если сайт открыт на&nbsp;телефоне, сохраните код или введите реквизиты вручную.</p>
 <a class="foc lux-btn lux-btn--ghost give-transfer__save" id="give-transfer-save" data-transfer-save download>Сохранить QR-код</a>
 <dl class="give-requisites" data-transfer-requisites></dl>
 <p class="give-hint">Номер пожертвования <b data-transfer-number></b>. Реквизиты отправили на&nbsp;почту. Когда перевод поступит на&nbsp;счет клуба, придет письмо с&nbsp;благодарностью.</p>

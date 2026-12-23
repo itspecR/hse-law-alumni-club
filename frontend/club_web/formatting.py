@@ -100,11 +100,11 @@ def initials(fio):
 
 def discount_label(order, automatic=False):
     if order.get("office_discount") is not None and not automatic:
-        return f"индивидуальная скидка: {order['office_discount']}%"
+        return f"индивидуальная скидка {order['office_discount']}%"
     percent = order.get("member_discount") or 0
     if order.get("discount_source") == "promo":
-        return f"промокод {order.get('promo_code') or ''}: {percent}%"
-    return f"скидка выпускника: {percent}%" if percent else "без скидки"
+        return f"промокод {order.get('promo_code') or ''} {percent}%"
+    return f"скидка выпускника {percent}%" if percent else "без скидки"
 
 
 def order_title(order):

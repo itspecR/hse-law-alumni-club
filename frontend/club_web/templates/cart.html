@@ -32,7 +32,7 @@
 <aside class="site-panel">
 <h2>Оформить заявку</h2>
 <p class="site-price">{{ (cart.estimated_total if cart.estimated_total is defined else cart.subtotal)|rub }}</p>
-<p>Итоговая сумма считается при оформлении заявки. Скидка выпускника на мерч не распространяется.</p>
+<p>После заявки мы уточним наличие, итоговую сумму и доставку. Скидка выпускника на мерч не действует.</p>
 <form data-api="/orders" data-checkout>{{ name_field('contact_fio','ФИО') }}{{ field('contact_phone','Телефон',type='tel') }}{{ field('contact_email','Почта',type='email') }}{% if cart['items']|selectattr('type','equalto','merch')|list %}
 <label class="site-field">Получение<select name="fulfillment">
 <option value="pickup">Самовывоз</option>
@@ -46,7 +46,7 @@
 </form>
 </aside>
 </div>
-{% else %}{{ empty('В корзине пока ничего нет') }}<div class="site-actions">
+{% else %}{{ empty('В корзине пока ничего нет', 'Добавьте товары из раздела «Мерч клуба», чтобы оформить заявку.') }}<div class="site-actions">
 {% if dpo_enabled %}<a href="/dpo" class="site-primary">Выбрать программу</a>{% endif %}
 <a href="/merch" class="foc lux-more">Мерч клуба <span class="lux-more__arrow" aria-hidden="true">›</span></a>
 </div>
