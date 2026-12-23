@@ -52,13 +52,13 @@ html.lux .cabinet-panels:not(.is-tabbed) .cabinet-panel + .cabinet-panel { margi
 html.lux .cabinet-panel > h2 { margin: 0 0 4px; font: 200 clamp(28px, 2.6cqi, 36px)/1.1 var(--f-display); letter-spacing: -0.03em; }
 html.lux .cabinet-panel .site-empty { margin: 0; padding: var(--cabinet-pad); border-radius: var(--r-lg); background: var(--c-bg-raised); }
 html.lux .cabinet-panel > .site-actions { gap: 8px 24px; margin: 0; }
-html.lux .cabinet-panel > .site-actions a, html.lux .cabinet-panel .site-empty a { display: inline-flex; align-items: center; min-height: 44px; color: var(--c-text); text-decoration-color: var(--lux-hairline); text-underline-offset: 4px; }
+html.lux .cabinet-panel > .site-actions a, html.lux .cabinet-panel .site-empty a { display: inline-flex; align-items: center; min-height: 44px; color: var(--c-text); text-decoration-color: var(--c-line-control); text-underline-offset: 4px; }
 
 html.lux .cabinet-card { display: grid; align-content: start; gap: 10px; min-width: 0; padding: var(--cabinet-pad); border-radius: var(--r-lg); background: var(--c-bg-raised); }
 html.lux .cabinet-card h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font: 500 17px/1.3 var(--f-body); }
 html.lux .cabinet-card p { margin: 0; color: var(--c-text-3); font-size: 15px; }
 html.lux .cabinet-card .cabinet-card__title { color: var(--c-text); font-size: 19px; }
-html.lux .cabinet-card a:not(.lux-btn) { justify-self: start; color: var(--c-text); text-decoration-color: var(--lux-hairline); text-underline-offset: 4px; }
+html.lux .cabinet-card a:not(.lux-btn) { justify-self: start; color: var(--c-text); text-decoration-color: var(--c-line-control); text-underline-offset: 4px; }
 html.lux :is(.cabinet-card > a:not(.lux-btn), .cabinet-card .site-actions a:not(.lux-btn), .cabinet-notices li > a:not(.lux-btn), .cabinet-list li > a:first-child) { display: inline-flex; align-items: center; min-height: 44px; }
 html.lux .cabinet-card > :is(button, .lux-btn) { justify-self: start; gap: 8px; }
 html.lux .cabinet-status { margin-bottom: 48px; }

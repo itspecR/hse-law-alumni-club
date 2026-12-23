@@ -12,8 +12,6 @@
 .give-form__part { display: contents; }
 .give-amount { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; margin: 0 0 28px; font: 200 clamp(60px, 6cqi, 80px)/1 var(--f-display); letter-spacing: -0.045em; font-kerning: none; font-variant-numeric: tabular-nums; }
 .give-amount__unit { font-size: 0.5em; color: var(--c-text-3); letter-spacing: -0.02em; }
-.give-amount__period { font: 400 17px/1 var(--f-body); letter-spacing: 0; color: var(--c-text-3); }
-.give-amount__period[hidden] { display: none; }
 .give-group { min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }
 .give-group__label { margin-bottom: 10px; padding: 0; font-size: 14px; color: var(--c-text-3); }
 .give-seg { width: 100%; }
@@ -69,12 +67,6 @@
 .give-teaser .lux-lede { max-width: 52ch; }
 .give-teaser__act { display: grid; gap: 16px; justify-items: start; }
 
-html.lux .club-header__give { position: relative; display: inline-flex; align-items: center; min-height: 32px; margin-left: 8px; padding: 0 14px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--lux-hairline); color: var(--c-text); font: 600 14px/1 var(--f-body); letter-spacing: -0.01em; text-decoration: none; white-space: nowrap; transition: transform 160ms var(--ease-out), background-color 160ms ease; }
-html.lux .club-header__give::after { content: ""; position: absolute; inset: -6px -2px; }
-html.lux .club-header__give:active { transform: scale(0.97); }
-html.lux .club-menu .club-menu__give { justify-content: center; min-height: 48px; margin-top: 20px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--lux-hairline); color: var(--c-text); font: 600 17px/1 var(--f-body); letter-spacing: -0.01em; }
-html.lux .club-menu .club-menu__give + [data-member-link] { margin-top: 12px; }
-
 @media (min-width: 761px) {
   .give-teaser { grid-template-columns: minmax(0, 1fr) auto; }
   .give-teaser__act { justify-items: end; text-align: right; }
@@ -87,7 +79,6 @@ html.lux .club-menu .club-menu__give + [data-member-link] { margin-top: 12px; }
 }
 
 html.lux .club-header .club-header__nav--dense { gap: 14px; }
-html.lux .club-header__nav--dense .club-header__give { margin-left: 0; padding-inline: 12px; }
 
 @container club-layout (max-width: 1240px) {
   html.lux:not(.pwa-shell):not(.telegram-mini) .club-header .club-header__nav--dense { display: none; }
@@ -100,10 +91,6 @@ html.lux .club-header__nav--dense .club-header__give { margin-left: 0; padding-i
 
 @media (max-width: 600px) {
   .give-dirs li { padding: 24px; }
-}
-
-@media (hover: hover) and (pointer: fine) {
-  html.lux .club-header__give:hover { background: var(--lux-control); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
