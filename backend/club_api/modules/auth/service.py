@@ -294,7 +294,7 @@ class AuthService:
 
     async def resolve_admin(self, request):
         token = self.bearer(request)
-        cacheable = hasattr(request, "services")
+        cacheable = hasattr(request, "background_tasks")
         cached = getattr(request, "_club_admin_cache", None) if cacheable else None
         if cached is not None and cached[0] is self and cached[1] == token:
             return cached[2]
@@ -332,7 +332,7 @@ class AuthService:
 
     async def resolve_alumni(self, request):
         token = self.bearer(request)
-        cacheable = hasattr(request, "services")
+        cacheable = hasattr(request, "background_tasks")
         cached = getattr(request, "_club_alumni_cache", None) if cacheable else None
         if cached is not None and cached[0] is self and cached[1] == token:
             return cached[2]
