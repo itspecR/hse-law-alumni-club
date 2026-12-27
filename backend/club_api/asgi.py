@@ -33,6 +33,7 @@ class Application:
         self.pending = set()
 
     def schedule_background(self, tasks):
+        scheduled = []
         for function, args, kwargs in tasks:
 
             async def runner(fn=function, a=args, kw=kwargs):
@@ -44,6 +45,8 @@ class Application:
             task = asyncio.create_task(runner())
             self.pending.add(task)
             task.add_done_callback(self.pending.discard)
+            scheduled.append(task)
+        return scheduled
 
     async def drain_background(self):
         if not self.pending:
@@ -67,7 +70,8 @@ class Application:
 
         await self.handler(scope, receive, response_send)
         if tasks:
-            self.schedule_background(tasks)
+            for task in self.schedule_background(tasks):
+                await asyncio.shield(task)
 
     async def serve_lifespan(self, receive, send):
         await receive()

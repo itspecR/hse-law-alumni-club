@@ -120,7 +120,7 @@ class Notifications:
     async def enqueue_mail(self, to, subject, body, *, kind="office", owner_user_id=None):
         if kind == EMAIL_CONFIRMATION_KIND:
             return await self.enqueue_confirmation(to, subject, body, owner_user_id)
-        id = None
+        id, sent = None, None
         if self.database.pool:
             try:
                 async with self.database.transaction() as connection:
@@ -131,16 +131,13 @@ class Notifications:
                         )
                     ).fetchone()
                     id = row["id"]
-            except Exception:
-                id = None
-                logger.error("Не удалось сохранить письмо в очередь")
-        sent = await self.send_email(to, subject, body) if self.mail_enabled else False
-        if id is not None and self.database.pool and (sent or self.mail_enabled):
-            try:
-                async with self.database.transaction() as connection:
+                    sent = await self.send_email(to, subject, body)
                     await self.record_delivery(connection, {"id": id, "attempts": 0}, sent)
             except Exception:
-                logger.error("Не удалось сохранить статус доставки письма")
+                id = None
+                logger.error("Не удалось сохранить письмо или статус доставки в очередь")
+        if sent is None:
+            sent = await self.send_email(to, subject, body)
         return {"id": id, "sent": sent, "blocked": not self.mail_enabled}
 
     async def mail_applicant(self, to, subject, body):
@@ -189,7 +186,9 @@ class Notifications:
 
     async def drain_mail(self, limit=20):
         result = {"sent": 0, "failed": 0, "skipped": 0}
-        if not self.database.pool or not self.mail_enabled:
+        if not self.database.pool or (
+            not self.mail_enabled and getattr(self.send_email, "__func__", None) is Notifications.send_email
+        ):
             return result
         rows = await self.database.rows(
             "SELECT id,kind,to_addr,owner_user_id FROM club_mail_outbox "

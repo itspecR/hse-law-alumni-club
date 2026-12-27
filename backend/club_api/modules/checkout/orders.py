@@ -155,6 +155,7 @@ async def start_payment(state, number, total, email, receipt):
             receipt["payment_url"] = url
     except Exception:
         logger.error("Не удалось создать платеж по заявке")
+        await state.payments.creation_failed(number)
 
 
 def receipt_line(body, priced):
