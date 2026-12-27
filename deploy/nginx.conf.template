@@ -20,6 +20,7 @@ http {
     proxy_read_timeout 60s;
     proxy_max_temp_file_size 0;
     limit_req_zone $binary_remote_addr zone=login:10m rate=10r/m;
+    limit_req_zone $binary_remote_addr zone=auth_code:10m rate=20r/m;
     limit_req_status 429;
     proxy_set_header Host $http_host;
     proxy_set_header X-Forwarded-For $remote_addr;
@@ -93,8 +94,13 @@ http {
             rewrite ^/api/(.*)$ /$1 break;
             proxy_pass http://api:3000;
         }
-        location ~ ^/api/auth/(?:admin-login|login|register|forgot|reset|admin-code|login-code|confirm|resend-confirmation|telegram)$ {
+        location ~ ^/api/auth/(?:admin-login|login|register|forgot|reset)$ {
             limit_req zone=login burst=10 nodelay;
+            rewrite ^/api/(.*)$ /$1 break;
+            proxy_pass http://api:3000;
+        }
+        location ~ ^/api/auth/(?:admin-code|login-code|confirm|resend-confirmation|telegram)$ {
+            limit_req zone=auth_code burst=15 nodelay;
             rewrite ^/api/(.*)$ /$1 break;
             proxy_pass http://api:3000;
         }

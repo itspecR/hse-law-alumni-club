@@ -63,6 +63,9 @@ def test_security_headers_deduplicate_case_insensitively_and_redact_transfer():
         assert keys.count(b"cache-control") == 1
         assert dict((k.lower(), v) for k, v in uncached)[b"cache-control"] == b"no-store"
 
+    preserved = secured_headers("/admin/members/x/education-document", [(b"Cache-Control", b"private, no-store")])
+    assert dict((k.lower(), v) for k, v in preserved)[b"cache-control"] == b"private, no-store"
+
     assert safe_log_path("/transfers/secret-token-value") == "/transfers/<redacted>"
     assert safe_log_path("/news/slug") == "/news/slug"
     assert body_limit("POST", "/me/education-document") == EDUCATION_BODY_LIMIT

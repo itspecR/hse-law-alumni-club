@@ -52,14 +52,15 @@ def safe_log_path(path):
 def secured_headers(path, headers):
     result = [(key, value) for key, value in headers]
     uncached = path.startswith(UNCACHED_PREFIXES) or path in UNCACHED_PATHS
-    if uncached:
+    has_no_store = any(key.lower() == b"cache-control" and b"no-store" in value.lower() for key, value in result)
+    if uncached and not has_no_store:
         result = [(key, value) for key, value in result if key.lower() != b"cache-control"]
     present = {key.lower() for key, _ in result}
     for key, value in HEADERS.items():
         encoded = key.encode()
         if encoded not in present:
             result.append((encoded, value.encode()))
-    if uncached:
+    if uncached and not has_no_store:
         result.append((b"cache-control", b"no-store"))
     return result
 
