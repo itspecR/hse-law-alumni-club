@@ -208,7 +208,7 @@ class Checkout:
             if order["status"] in ("done", "canceled", "expired"):
                 raise ApiError(409, "Закрытую заявку нельзя открыть повторно. Создайте новую.")
             if status in ("canceled", "expired"):
-                if order["payment_status"] in ("succeeded", "pending", "waiting_for_capture", "review"):
+                if order["payment_status"] in ("succeeded", "pending", "waiting_for_capture", "review", "awaiting"):
                     raise ApiError(409, "Сначала завершите сверку или возврат платежа. Резерв сохранен.")
                 await self.release(connection, id)
             await require_free_seats(connection, order, status)
@@ -240,6 +240,10 @@ class Checkout:
                             )
                         if payment:
                             result = await self.state.payments.record(row["number"], payment)
+                            if result.get("order") and result["outcome"] == "succeeded":
+                                from club_api.modules.checkout.payments import mail_paid
+
+                                await mail_paid(self.state, result["order"])
                             count += result["outcome"] == "canceled"
                         elif not row["payment_id"]:
                             await self.state.payments.flag_missing_payment(row["number"])

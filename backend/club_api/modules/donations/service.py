@@ -46,13 +46,15 @@ async def forget_expired_donors(state):
 
 
 def donation_outcome(donation, payment):
+    if donation.get("method", CARD) != CARD:
+        return "ignored"
     if donation["payment_id"] and donation["payment_id"] != payment["id"]:
         return "ignored"
     if donation["status"] == "succeeded":
         return "duplicate"
     if payment["status"] == "succeeded":
         return "succeeded" if paid_kopecks(payment) == donation["amount"] else "review"
-    if donation["status"] == "review":
+    if donation["status"] in ("review", "canceled"):
         return "ignored"
     if payment["status"] == "canceled":
         return "canceled"
@@ -160,7 +162,7 @@ class Donations:
         )
 
     async def apply(self, payment):
-        number = payment.get("metadata", {}).get(DONATION_KEY)
+        number = (payment.get("metadata") or {}).get(DONATION_KEY)
         async with self.state.database.transaction() as connection:
             donation = normalize(await (await connection.execute(LOCKED_SQL, (number,))).fetchone())
             if not donation:
@@ -205,11 +207,12 @@ class Donations:
         return donation
 
     async def thank(self, donation):
-        await self.state.notifications.mail_applicant(
-            donation["email"],
-            club_subject("Спасибо за пожертвование"),
-            thanks_text(donation, await self.purpose(donation)),
-        )
+        if donation.get("email") and donation["email"] != ERASED_EMAIL:
+            await self.state.notifications.mail_applicant(
+                donation["email"],
+                club_subject("Спасибо за пожертвование"),
+                thanks_text(donation, await self.purpose(donation)),
+            )
         await self.state.notifications.office_text(
             f"Пожертвование {donation['number']} на сумму {rubles(donation['amount'])} получено."
         )

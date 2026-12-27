@@ -35,11 +35,23 @@ class CiState(unittest.TestCase):
         self.assertEqual(autodeploy.ci_state([]), "pending")
 
     def test_any_failed_required_check_is_red(self):
-        for conclusion in ("failure", "cancelled", "timed_out"):
+        for conclusion in ("failure", "cancelled", "timed_out", "skipped", "neutral"):
             with self.subTest(conclusion=conclusion):
                 failed = runs()[:-1] + runs(conclusion, names=("secrets",))
                 self.assertEqual(autodeploy.ci_state(failed), "red")
         self.assertEqual(autodeploy.ci_state(runs("failure", names=("build-test",))), "red")
+
+    def test_non_github_actions_app_is_ignored(self):
+        spoofed = [
+            {"name": name, "status": "completed", "conclusion": "success", "app": {"slug": "third-party-app"}}
+            for name in autodeploy.REQUIRED_CHECKS
+        ]
+        self.assertEqual(autodeploy.ci_state(spoofed), "pending")
+        trusted = [
+            {"name": name, "status": "completed", "conclusion": "success", "app": {"slug": "github-actions"}}
+            for name in autodeploy.REQUIRED_CHECKS
+        ]
+        self.assertEqual(autodeploy.ci_state(trusted), "green")
 
 
 class Decision(unittest.TestCase):

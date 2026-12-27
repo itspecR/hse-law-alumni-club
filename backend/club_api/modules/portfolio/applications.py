@@ -121,12 +121,15 @@ def idempotency_key(request, slug):
     return digest("portfolio:" + slug + ":" + (supplied or str(uuid4())))
 
 
-async def open_program(state, slug):
+async def open_program(state, slug, *, connection=None, lock=False):
+    if connection is not None and lock:
+        await connection.execute("SELECT id FROM programs WHERE slug=%s LOCK IN SHARE MODE", (slug,))
     rows = await state.store.read(
         "programs",
         filters={**PUBLISHED_PORTFOLIO, "slug": {"_eq": slug}},
         fields=("id", "slug", "title", "price", "enrollment"),
         limit=1,
+        connection=connection,
     )
     if not rows:
         raise ApiError(404, "Программа не найдена.")
@@ -246,13 +249,14 @@ async def apply(request: HttpRequest, slug: str):
     if previous := await state.checkout.replay(key, request_hash):
         return previous
     await require_captcha(state, body.captcha)
-    program = await open_program(state, slug)
+    await open_program(state, slug)
     choice = {}
 
     async def build(connection):
-        choice["cohort"] = await chosen_cohort(state, program["id"], body.cohort_id, connection, lock=True)
-        promo = await chosen_promo(connection, body.promo_code, program, body.contact_email, lock=True)
-        return order_base(body, program, choice["cohort"], alumni, promo)
+        current = await open_program(state, slug, connection=connection, lock=True)
+        choice["cohort"] = await chosen_cohort(state, current["id"], body.cohort_id, connection, lock=True)
+        promo = await chosen_promo(connection, body.promo_code, current, body.contact_email, lock=True)
+        return order_base(body, current, choice["cohort"], alumni, promo)
 
     receipt = partial(application_receipt, choice)
     result = await state.checkout.commit_single(key=key, request_hash=request_hash, build=build, receipt=receipt)

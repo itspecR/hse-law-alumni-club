@@ -27,7 +27,8 @@ REVISION_LABEL = "org.opencontainers.image.revision"
 LOCK_FILE = "maintenance.lock"
 REVISION = re.compile(r"[0-9a-f]{40}")
 GITHUB_REMOTE = re.compile(r"github\.com[:/]([\w.-]+)/([\w.-]+?)(?:\.git)?/?$")
-PASSED = {"success", "neutral", "skipped"}
+PASSED = {"success"}
+ALLOWED_CI_APP = "github-actions"
 
 MESSAGES = {
     "current": "Выкачен последний коммит {target}, обновлений нет.",
@@ -44,7 +45,7 @@ MESSAGES = {
 
 def git(*args):
     return subprocess.run(
-        ["git", "-c", "safe.directory=*", "-C", str(REPO), *args], capture_output=True, text=True, check=True
+        ["git", "-c", f"safe.directory={REPO}", "-C", str(REPO), *args], capture_output=True, text=True, check=True
     ).stdout.strip()
 
 
@@ -71,11 +72,18 @@ def check_runs(slug, revision, token):
         return json.load(response)["check_runs"]
 
 
+def trusted_run(run):
+    app = run.get("app")
+    return app is None or (isinstance(app, dict) and app.get("slug") == ALLOWED_CI_APP)
+
+
 def ci_state(runs):
-    latest = {run["name"]: run for run in runs if run["name"] in REQUIRED_CHECKS}
-    if any(run["status"] == "completed" and run["conclusion"] not in PASSED for run in latest.values()):
+    latest = {run["name"]: run for run in runs if run.get("name") in REQUIRED_CHECKS and trusted_run(run)}
+    if any(run.get("status") == "completed" and run.get("conclusion") not in PASSED for run in latest.values()):
         return "red"
-    if len(latest) == len(REQUIRED_CHECKS) and all(run["conclusion"] in PASSED for run in latest.values()):
+    if len(latest) == len(REQUIRED_CHECKS) and all(
+        run.get("status") == "completed" and run.get("conclusion") in PASSED for run in latest.values()
+    ):
         return "green"
     return "pending"
 
@@ -133,7 +141,10 @@ def load_state(path):
 
 def save_state(path, state):
     partial = path.with_suffix(".partial")
-    partial.write_text(json.dumps(state) + "\n")
+    descriptor = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w") as handle:
+        handle.write(json.dumps(state) + "\n")
+    os.chmod(partial, 0o600)
     os.replace(partial, path)
 
 

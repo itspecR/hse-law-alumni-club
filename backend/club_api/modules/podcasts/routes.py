@@ -24,6 +24,7 @@ from club_api.modules.checkout.store import next_order_number
 from club_api.modules.content.admin import content_crud
 from club_api.modules.gamification.routes import verified_alumni
 from club_api.modules.media.service import media_id
+from club_api.modules.members.service import alumni_email
 from club_api.observability.audit import audit
 
 logger = logging.getLogger("club.podcasts")
@@ -138,9 +139,11 @@ async def audio(request: HttpRequest, id: str):
         if holder == "free":
             raise ApiError(403, "Подписка не активна.")
         profiles = await state.store.read(
-            "alumni", filters={"id": {"_eq": guid(holder)}}, fields=("podcast_sub_until", "status"), limit=1
+            "alumni", filters={"id": {"_eq": guid(holder)}}, fields=("podcast_sub_until", "status", "user_id"), limit=1
         )
         if not profiles or profiles[0]["status"] == "alumni_left" or not sub_active(profiles[0]["podcast_sub_until"]):
+            raise ApiError(403, "Подписка не активна.")
+        if profiles[0]["user_id"] and not await state.auth.user(id=profiles[0]["user_id"], alumni=True, active=True):
             raise ApiError(403, "Подписка не активна.")
     if not request.headers.get("range") or request.headers["range"].startswith("bytes=0-"):
         await record_play(state, id, holder)
@@ -161,6 +164,7 @@ async def audio(request: HttpRequest, id: str):
 async def subscribe(request: HttpRequest):
     alumni = await verified_alumni(request)
     state = request.services
+    email = await alumni_email(state, alumni["id"])
     async with locked_cart(state, "podcast:" + alumni["id"]) as connection:
         previous = await state.store.read(
             "orders",
@@ -170,7 +174,7 @@ async def subscribe(request: HttpRequest):
                 "status": {"_in": ["new", "in_progress"]},
                 "_or": [{"payment_status": {"_null": True}}, {"payment_status": {"_nin": ["succeeded", "canceled"]}}],
             },
-            fields=("number", "payment_id"),
+            fields=("number", "payment_id", "contact_email"),
             sort=("-created_at",),
             limit=1,
             connection=connection,
@@ -200,7 +204,7 @@ async def subscribe(request: HttpRequest):
                     "total_estimate": PODCAST_SUB_PRICE_KOP,
                     "contact_fio": alumni["fio"] or "Выпускник",
                     "contact_phone": contacts.get("phone") or "-",
-                    "contact_email": contacts.get("email") or "-",
+                    "contact_email": email or "-",
                     "fulfillment": "pickup",
                     "consent_pdn": True,
                     "status": "new",
@@ -210,11 +214,22 @@ async def subscribe(request: HttpRequest):
             )
     payment_url = None
     if previous:
-        if state.payments.enabled and order["payment_id"]:
+        if state.payments.enabled:
             try:
-                payment = await state.payments.fetch(order["payment_id"])
-                if payment["status"] == "pending":
-                    payment_url = secure_payment_url(payment.get("confirmation", {}).get("confirmation_url"))
+                if order["payment_id"]:
+                    payment = await state.payments.fetch(order["payment_id"])
+                    await state.payments.record(order["number"], payment)
+                    if payment["status"] == "pending":
+                        payment_url = secure_payment_url((payment.get("confirmation") or {}).get("confirmation_url"))
+                else:
+                    payment = await state.payments.create(
+                        order["number"],
+                        PODCAST_SUB_PRICE_KOP,
+                        "Подписка на подкасты · заявка " + order["number"],
+                        email,
+                    )
+                    await state.payments.record(order["number"], payment)
+                    payment_url = secure_payment_url((payment.get("confirmation") or {}).get("confirmation_url"))
             except ApiError:
                 logger.warning("Не удалось получить ссылку оплаты подписки")
         return {"number": order["number"], **({"payment_url": payment_url} if payment_url else {}), "already": True}
@@ -227,13 +242,12 @@ async def subscribe(request: HttpRequest):
                 order["number"],
                 PODCAST_SUB_PRICE_KOP,
                 "Подписка на подкасты · заявка " + order["number"],
-                (alumni.get("contacts_json") or {}).get("email"),
+                email,
             )
             await state.payments.record(order["number"], payment)
-            payment_url = secure_payment_url(payment.get("confirmation", {}).get("confirmation_url"))
+            payment_url = secure_payment_url((payment.get("confirmation") or {}).get("confirmation_url"))
         except ApiError:
-            await state.payments.creation_failed(order["number"])
-            logger.warning("Не удалось создать платёж подписки")
+            logger.warning("Не удалось создать платеж подписки")
     await audit(
         request,
         "podcast.sub.request",

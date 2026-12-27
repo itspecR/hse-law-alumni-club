@@ -4,6 +4,7 @@ import pathlib
 import re
 import secrets
 import shutil
+import signal
 import subprocess
 import tarfile
 import tempfile
@@ -54,6 +55,12 @@ def backup(context, resume=True):
         raise ValueError("Для offsite нужен rclone")
     stopped = context.stop_writers()
     completed = False
+    previous_sigterm = signal.getsignal(signal.SIGTERM)
+
+    def handle_sigterm(_signum, _frame):
+        raise SystemExit(143)
+
+    signal.signal(signal.SIGTERM, handle_sigterm)
     try:
         with tempfile.TemporaryDirectory(prefix=".backup-", dir=context.backups) as temporary:
             work = pathlib.Path(temporary)
@@ -96,6 +103,9 @@ def backup(context, resume=True):
                         raise ValueError("Uploads содержит ссылку или специальный файл")
                     archive.add(path, arcname=str(path.relative_to(uploads)), recursive=False)
             (work / "files.json").write_text(json.dumps(file_hashes(uploads), sort_keys=True) + "\n")
+            if stopped and resume:
+                context.resume()
+                stopped = False
             metadata = {
                 "format": SNAPSHOT_FORMAT,
                 "revision": commit,
@@ -106,7 +116,7 @@ def backup(context, resume=True):
             (work / "metadata.json").write_text(json.dumps(metadata) + "\n")
             (work / "checksums.json").write_text(json.dumps(file_hashes(work), sort_keys=True) + "\n")
             archive_path = work / "snapshot.tar.gz"
-            with tarfile.open(archive_path, "w:gz") as archive:
+            with tarfile.open(archive_path, "w") as archive:
                 for name in SNAPSHOT_FILES:
                     archive.add(work / name, arcname=name)
             final = context.backups / (
@@ -160,5 +170,6 @@ def backup(context, resume=True):
             completed = True
             return final
     finally:
+        signal.signal(signal.SIGTERM, previous_sigterm)
         if stopped and (resume or not completed):
             context.resume()

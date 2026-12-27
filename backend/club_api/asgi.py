@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 
@@ -6,6 +7,7 @@ from django.conf import settings as django_settings
 from django.core.handlers.asgi import ASGIHandler
 
 logger = logging.getLogger("club.api")
+BACKGROUND_DRAIN_TIMEOUT = 15
 
 
 def initialize_django():
@@ -28,6 +30,29 @@ class Application:
         initialize_django()
         self.state, self.lifespan = state, lifespan
         self.handler = RequestHandler()
+        self.pending = set()
+
+    def schedule_background(self, tasks):
+        for function, args, kwargs in tasks:
+
+            async def runner(fn=function, a=args, kw=kwargs):
+                try:
+                    await fn(*a, **kw)
+                except Exception:
+                    logger.error("Не удалось выполнить отложенное действие")
+
+            task = asyncio.create_task(runner())
+            self.pending.add(task)
+            task.add_done_callback(self.pending.discard)
+
+    async def drain_background(self):
+        if not self.pending:
+            return
+        done, waiting = await asyncio.wait(list(self.pending), timeout=BACKGROUND_DRAIN_TIMEOUT)
+        for task in waiting:
+            task.cancel()
+        if waiting:
+            await asyncio.gather(*waiting, return_exceptions=True)
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "lifespan":
@@ -41,11 +66,8 @@ class Application:
             await send(message)
 
         await self.handler(scope, receive, response_send)
-        for function, args, kwargs in tasks:
-            try:
-                await function(*args, **kwargs)
-            except Exception:
-                logger.error("Не удалось выполнить отложенное действие")
+        if tasks:
+            self.schedule_background(tasks)
 
     async def serve_lifespan(self, receive, send):
         await receive()
@@ -55,6 +77,7 @@ class Application:
                 await send({"type": "lifespan.startup.complete"})
                 started = True
                 await receive()
+                await self.drain_background()
         except Exception:
             logger.error("Ошибка жизненного цикла приложения")
             phase = "shutdown" if started else "startup"

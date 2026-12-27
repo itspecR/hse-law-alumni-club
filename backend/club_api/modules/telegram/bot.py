@@ -31,6 +31,25 @@ def parse_command(text):
     return pieces[0].split("@")[0].lower(), " ".join(pieces[1:])
 
 
+TELEGRAM_TEXT_LIMIT = 4096
+
+
+def truncate_telegram_html(text, limit=TELEGRAM_TEXT_LIMIT):
+    if len(text) <= limit:
+        return text
+    kept, total = [], 0
+    for line in text.splitlines():
+        extra = len(line) + (1 if kept else 0)
+        if total + extra + 2 > limit:
+            break
+        kept.append(line)
+        total += extra
+    if kept:
+        return "\n".join(kept) + "\n…"
+    plain = re.sub(r"<[^>]+>", "", text)
+    return html.escape(plain)[: limit - 1] + "…"
+
+
 class Telegram:
     def __init__(self, state):
         self.state = state
@@ -190,7 +209,12 @@ class Telegram:
         if reply:
             await self.api(
                 "sendMessage",
-                {"chat_id": chat["id"], "text": reply[:4096], "parse_mode": "HTML", "disable_web_page_preview": True},
+                {
+                    "chat_id": chat["id"],
+                    "text": truncate_telegram_html(reply),
+                    "parse_mode": "HTML",
+                    "disable_web_page_preview": True,
+                },
             )
         elif command:
             await self.api(
@@ -244,9 +268,14 @@ class Telegram:
                 from club_api.modules.telegram.routes import UpdateBody
 
                 for update in updates or []:
-                    validated = UpdateBody.model_validate(update).model_dump(by_alias=True, exclude_none=True)
-                    await self.handle(validated)
-                    offset = validated["update_id"] + 1
+                    raw_id = update.get("update_id") if isinstance(update, dict) else None
+                    if isinstance(raw_id, int) and not isinstance(raw_id, bool):
+                        offset = max(offset, raw_id + 1)
+                    try:
+                        validated = UpdateBody.model_validate(update).model_dump(by_alias=True, exclude_none=True)
+                        await self.handle(validated)
+                    except Exception:
+                        logger.warning("Не удалось обработать обновление Telegram")
             except asyncio.CancelledError:
                 raise
             except Exception:

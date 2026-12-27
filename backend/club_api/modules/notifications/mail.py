@@ -1,16 +1,19 @@
 import logging
 import re
+from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from email.utils import formataddr, parseaddr
 from urllib.parse import urlsplit
 
 import aiosmtplib
 
+from club_api.core.models import parse_date
 from club_api.db.queries import acquire_lock
 from club_api.domain import rubles
 
 logger = logging.getLogger("club.mail")
 EMAIL_CONFIRMATION_KIND = "email_confirmation"
+CONFIRMATION_MAIL_TTL_MINUTES = 15
 CLUB_NAME = "Клуб выпускников факультета права НИУ ВШЭ"
 SINGLE_EMAIL = re.compile(
     r"(?!\.)(?!.*\.\.)[A-Za-z0-9_'+.\-]*[A-Za-z0-9_+\-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}"
@@ -117,7 +120,7 @@ class Notifications:
     async def enqueue_mail(self, to, subject, body, *, kind="office", owner_user_id=None):
         if kind == EMAIL_CONFIRMATION_KIND:
             return await self.enqueue_confirmation(to, subject, body, owner_user_id)
-        id, sent = None, None
+        id = None
         if self.database.pool:
             try:
                 async with self.database.transaction() as connection:
@@ -128,13 +131,16 @@ class Notifications:
                         )
                     ).fetchone()
                     id = row["id"]
-                    sent = await self.send_email(to, subject, body)
-                    await self.record_delivery(connection, {"id": id, "attempts": 0}, sent)
             except Exception:
                 id = None
-                logger.error("Не удалось сохранить письмо или статус доставки в очередь")
-        if sent is None:
-            sent = await self.send_email(to, subject, body)
+                logger.error("Не удалось сохранить письмо в очередь")
+        sent = await self.send_email(to, subject, body) if self.mail_enabled else False
+        if id is not None and self.database.pool and (sent or self.mail_enabled):
+            try:
+                async with self.database.transaction() as connection:
+                    await self.record_delivery(connection, {"id": id, "attempts": 0}, sent)
+            except Exception:
+                logger.error("Не удалось сохранить статус доставки письма")
         return {"id": id, "sent": sent, "blocked": not self.mail_enabled}
 
     async def mail_applicant(self, to, subject, body):
@@ -183,7 +189,7 @@ class Notifications:
 
     async def drain_mail(self, limit=20):
         result = {"sent": 0, "failed": 0, "skipped": 0}
-        if not self.database.pool:
+        if not self.database.pool or not self.mail_enabled:
             return result
         rows = await self.database.rows(
             "SELECT id,kind,to_addr,owner_user_id FROM club_mail_outbox "
@@ -191,32 +197,63 @@ class Notifications:
             (limit,),
         )
         for row in rows:
-            owner_id = row["owner_user_id"]
-            if row["kind"] == EMAIL_CONFIRMATION_KIND and not owner_id:
-                async with self.database.connection() as connection:
-                    owner = await confirmation_owner(connection, email=row["to_addr"])
-                    owner_id = owner["id"] if owner else None
-            async with self.database.transaction() as connection:
-                if row["kind"] == EMAIL_CONFIRMATION_KIND and owner_id:
-                    await acquire_lock(connection, mail_user_lock(owner_id))
-                current = await (
-                    await connection.execute(
-                        "SELECT id,kind,to_addr,subject,body,attempts FROM club_mail_outbox "
-                        "WHERE id=%s AND status='pending' AND next_attempt_at<=now() FOR UPDATE",
-                        (row["id"],),
-                    )
-                ).fetchone()
-                if not current:
-                    continue
-                if current["kind"] == EMAIL_CONFIRMATION_KIND:
-                    owner = await confirmation_owner(connection, user_id=owner_id) if owner_id else None
-                    if not owner or owner["email"].lower() != current["to_addr"].lower().strip():
-                        await connection.execute("DELETE FROM club_mail_outbox WHERE id=%s", (current["id"],))
-                        result["skipped"] += 1
-                        continue
-                sent = await self.send_email(current["to_addr"], current["subject"], current["body"])
-                result[await self.record_delivery(connection, current, sent)] += 1
+            if row["kind"] == EMAIL_CONFIRMATION_KIND:
+                await self.drain_confirmation(row, result)
+            else:
+                await self.drain_general(row, result)
         return result
+
+    async def drain_confirmation(self, row, result):
+        owner_id = row["owner_user_id"]
+        if not owner_id:
+            async with self.database.connection() as connection:
+                owner = await confirmation_owner(connection, email=row["to_addr"])
+                owner_id = owner["id"] if owner else None
+        async with self.database.transaction() as connection:
+            if owner_id:
+                await acquire_lock(connection, mail_user_lock(owner_id))
+            current = await (
+                await connection.execute(
+                    "SELECT id,kind,to_addr,subject,body,attempts,created_at FROM club_mail_outbox "
+                    "WHERE id=%s AND status='pending' AND next_attempt_at<=now() FOR UPDATE",
+                    (row["id"],),
+                )
+            ).fetchone()
+            if not current:
+                return
+            created_at = current.get("created_at")
+            if created_at and parse_date(created_at) < datetime.now(UTC) - timedelta(
+                minutes=CONFIRMATION_MAIL_TTL_MINUTES
+            ):
+                await connection.execute("DELETE FROM club_mail_outbox WHERE id=%s", (current["id"],))
+                result["skipped"] += 1
+                return
+            owner = await confirmation_owner(connection, user_id=owner_id) if owner_id else None
+            if not owner or owner["email"].lower() != current["to_addr"].lower().strip():
+                await connection.execute("DELETE FROM club_mail_outbox WHERE id=%s", (current["id"],))
+                result["skipped"] += 1
+                return
+            sent = await self.send_email(current["to_addr"], current["subject"], current["body"])
+            result[await self.record_delivery(connection, current, sent)] += 1
+
+    async def drain_general(self, row, result):
+        async with self.database.transaction() as connection:
+            current = await (
+                await connection.execute(
+                    "SELECT id,kind,to_addr,subject,body,attempts FROM club_mail_outbox "
+                    "WHERE id=%s AND status='pending' AND next_attempt_at<=now() FOR UPDATE",
+                    (row["id"],),
+                )
+            ).fetchone()
+            if not current:
+                return
+            await connection.execute(
+                "UPDATE club_mail_outbox SET next_attempt_at=now() + INTERVAL 5 MINUTE WHERE id=%s",
+                (current["id"],),
+            )
+        sent = await self.send_email(current["to_addr"], current["subject"], current["body"])
+        async with self.database.transaction() as connection:
+            result[await self.record_delivery(connection, current, sent)] += 1
 
     async def telegram_office(self, text):
         settings = self.settings

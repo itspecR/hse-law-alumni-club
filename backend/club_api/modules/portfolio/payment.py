@@ -130,7 +130,13 @@ class ProgramPayments:
             order = normalize(await (await connection.execute(LOCKED_SQL, (id,))).fetchone())
             if not order:
                 raise ApiError(404, NOT_FOUND)
-            if order["payment_status"] != AWAITING:
+            if (
+                order["type"] != PORTFOLIO_CATALOG
+                or order["status"] not in OPEN_STATUSES
+                or order["payment_status"] != AWAITING
+                or not order["total_estimate"]
+                or order["total_estimate"] <= 0
+            ):
                 raise ApiError(409, NOT_AWAITING)
             await connection.execute(
                 "UPDATE orders SET payment_status=%s,paid_at=now() WHERE id=%s", (SUCCEEDED, order["id"])

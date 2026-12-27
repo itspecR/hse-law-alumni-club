@@ -134,10 +134,19 @@ async def members(request: HttpRequest):
     }
 
 
+async def active_member(store, alumni_id):
+    row = await store.one("alumni", alumni_id)
+    if row.get("status") == "alumni_left":
+        raise ApiError(409, "Удаленный профиль нельзя изменить.")
+    return row
+
+
 @api_view(permission=require_full_admin)
 async def grant_subscription(request: HttpRequest, id: str):
     admin = await require_full_admin(request)
-    until = await request.services.payments.extend_subscription(guid(id))
+    alumni_id = guid(id)
+    await active_member(request.services.store, alumni_id)
+    until = await request.services.payments.extend_subscription(alumni_id)
     await audit(
         request, "podcast.sub.grant", actor="admin:" + admin["userId"], subject="alumni:" + id, detail={"until": until}
     )
@@ -179,14 +188,35 @@ async def rename_user(state, user_id, fio):
         )
 
 
+async def award_referral(state, referrer_id, invited_id):
+    rows = await state.store.read(
+        "alumni",
+        filters={"id": {"_eq": referrer_id}},
+        fields=("id", "status", "verification_status"),
+        limit=1,
+    )
+    if not rows or rows[0]["status"] == "alumni_left" or rows[0]["verification_status"] != "verified":
+        return
+    await state.gamification.add(
+        referrer_id,
+        reason="referral",
+        ref=invited_id,
+        comment="Приглашенный выпускник подтвержден",
+        idempotency_key="referral-" + invited_id,
+    )
+
+
 @api_view(body=MemberPatch, permission=require_full_admin)
 async def patch_member(request: HttpRequest, id: str):
     admin = await require_full_admin(request)
     body = parse_body(request, MemberPatch)
     state, id = (request.services, guid(id))
+    existing = await active_member(state.store, id)
     data = body.model_dump(exclude_unset=True)
+    status = data.get("verification_status")
+    status_changed = status is not None and status != existing.get("verification_status")
     patch = {**data}
-    if data.get("verification_status") == "verified":
+    if status_changed and status == "verified":
         patch["verified_at"] = datetime.now(UTC)
     row = await state.store.update("alumni", patch, id=id)
     if "fio" in data:
@@ -194,17 +224,14 @@ async def patch_member(request: HttpRequest, id: str):
     await audit(
         request, "member.patch", actor="admin:" + admin["userId"], subject="alumni:" + id, detail=patch_detail(data)
     )
-    if data.get("verification_status") in DECIDED:
+    if status in DECIDED:
         await discard(state, id)
-        defer(request, notify_verification, state, id, data["verification_status"])
-    if data.get("verification_status") == "verified" and row.get("referred_by"):
-        await state.gamification.add(
-            row["referred_by"],
-            reason="referral",
-            ref=id,
-            comment="Приглашенный выпускник подтвержден",
-            idempotency_key="referral-" + id,
-        )
+    if status_changed and status in DECIDED:
+        defer(request, notify_verification, state, id, status)
+    if status_changed and status == "verified":
+        await state.gamification.refresh_achievements(id)
+        if row.get("referred_by"):
+            await award_referral(state, row["referred_by"], id)
     return {"ok": True}
 
 
@@ -229,10 +256,14 @@ async def program_award(state, alumni_id, body):
     if not program:
         raise ApiError(400, "Выберите программу из списка.")
     key = f"program-{alumni_id}-{program['id']}"
-    if await state.store.read("points_ledger", filters={"idempotency_key": {"_eq": key}}, fields=("id",), limit=1):
-        raise ApiError(409, f"За программу «{program['title']}» баллы уже начислены.")
     comment = "Программа: " + program["title"] + (". " + note(body) if note(body) else "")
-    return {"reason": "program", "ref": program["id"], "comment": comment, "idempotency_key": key}
+    return {
+        "reason": "program",
+        "ref": program["id"],
+        "comment": comment,
+        "idempotency_key": key,
+        "duplicate_error": f"За программу «{program['title']}» баллы уже начислены.",
+    }
 
 
 async def points_award(state, alumni_id, body):
@@ -270,8 +301,10 @@ async def point_history(request: HttpRequest, id: str):
 async def points(request: HttpRequest, id: str):
     admin = await require_full_admin(request)
     body = parse_body(request, PointsBody)
-    award = await points_award(request.services, guid(id), body)
-    result = await request.services.gamification.add(guid(id), **award)
+    alumni_id = guid(id)
+    await active_member(request.services.store, alumni_id)
+    award = await points_award(request.services, alumni_id, body)
+    result = await request.services.gamification.add(alumni_id, **award)
     await audit(
         request, "member.points", actor="admin:" + admin["userId"], subject="alumni:" + id, detail=body.model_dump()
     )

@@ -3,6 +3,8 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 DEFAULT_PORT = 3306
 CONNECT_TIMEOUT_SECONDS = 5
+READ_TIMEOUT_SECONDS = 20
+WRITE_TIMEOUT_SECONDS = 20
 
 
 def database_config(url):
@@ -23,6 +25,8 @@ def database_config(url):
         "OPTIONS": {
             "charset": "utf8mb4",
             "connect_timeout": CONNECT_TIMEOUT_SECONDS,
+            "read_timeout": READ_TIMEOUT_SECONDS,
+            "write_timeout": WRITE_TIMEOUT_SECONDS,
             "init_command": "SET SESSION sql_mode='STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION,ANSI_QUOTES',time_zone='+00:00'",
             "isolation_level": "read committed",
         },

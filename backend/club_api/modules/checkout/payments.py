@@ -118,8 +118,8 @@ class Payments:
     async def find_order_payment(self, order):
         settings = self.state.settings
         params = {
-            "created_at.gte": parse_date(order["created_at"]).isoformat(),
-            "created_at.lte": datetime.now(UTC).isoformat(),
+            "created_at.gte": (parse_date(order["created_at"]) - timedelta(minutes=5)).isoformat(),
+            "created_at.lte": (datetime.now(UTC) + timedelta(minutes=5)).isoformat(),
             "limit": PAYMENT_LOOKUP_PAGE_SIZE,
         }
         matches, cursors = {}, set()
@@ -134,7 +134,7 @@ class Payments:
                 if not response.is_success or page.get("type") != "list" or not isinstance(page.get("items"), list):
                     raise ValueError
                 for payment in page["items"]:
-                    if payment.get("metadata", {}).get("order_number") == order["number"]:
+                    if (payment.get("metadata") or {}).get("order_number") == order["number"]:
                         if not isinstance(payment.get("id"), str) or payment.get("status") not in (
                             "pending",
                             "waiting_for_capture",
@@ -191,7 +191,7 @@ class Payments:
 
     async def create(self, number, amount, description, email=None):
         body = self.payment_body(amount, description, f"/cart?paid={quote(number)}", {"order_number": number})
-        if email:
+        if email and email != "-":
             body["receipt"] = {
                 "customer": {"email": email},
                 "items": [
@@ -231,10 +231,8 @@ class Payments:
         async with self.state.database.transaction() as connection:
             cursor = await connection.execute("SELECT * FROM orders WHERE number=%s FOR UPDATE", (number,))
             order = normalize(await cursor.fetchone())
-            if not order:
+            if not order or order["alumni_id"] != alumni_id:
                 raise ApiError(404, "Заявка не найдена.")
-            if order["alumni_id"] != alumni_id:
-                raise ApiError(403, "Оплатить заявку может только тот, кто ее оформил.")
             if order["type"] == PORTFOLIO_CATALOG:
                 raise ApiError(400, "Программу клуба оплачивают по договору.")
             if order["status"] in ("canceled", "expired"):
@@ -259,7 +257,7 @@ class Payments:
                 await connection.execute("UPDATE orders SET payment_status=NULL WHERE id=%s", (order["id"],))
 
     async def apply(self, payment):
-        number = payment.get("metadata", {}).get("order_number")
+        number = (payment.get("metadata") or {}).get("order_number")
         if not number:
             return {"outcome": "missing"}
         async with self.state.database.transaction() as connection:
@@ -289,7 +287,7 @@ class Payments:
             return {"outcome": outcome, "order": order}
 
     async def record(self, number, payment):
-        return await self.apply({**payment, "metadata": {**payment.get("metadata", {}), "order_number": number}})
+        return await self.apply({**payment, "metadata": {**(payment.get("metadata") or {}), "order_number": number}})
 
 
 def paid_text(order):
@@ -322,9 +320,11 @@ async def pay(request: HttpRequest, number: str):
     order = await payments.prepare(number, alumni["id"])
     if order["payment_id"]:
         existing = await payments.fetch(order["payment_id"])
-        await payments.record(number, existing)
+        result = await payments.record(number, existing)
+        if result.get("order") and result["outcome"] == "succeeded":
+            await mail_paid(request.services, result["order"])
         if existing["status"] == "pending" and (
-            url := secure_payment_url(existing.get("confirmation", {}).get("confirmation_url"))
+            url := secure_payment_url((existing.get("confirmation") or {}).get("confirmation_url"))
         ):
             return {"payment_url": url}
         raise ApiError(
@@ -333,18 +333,14 @@ async def pay(request: HttpRequest, number: str):
             if existing["status"] == "canceled"
             else "Платеж уже обрабатывается. Проверьте статус заявки позже.",
         )
-    try:
-        payment = await payments.create(
-            number,
-            order["total_estimate"],
-            f"Заявка {number} · Клуб выпускников факультета права НИУ ВШЭ",
-            order["contact_email"],
-        )
-        await payments.record(number, payment)
-    except ApiError:
-        await payments.creation_failed(number)
-        raise
-    url = secure_payment_url(payment.get("confirmation", {}).get("confirmation_url"))
+    payment = await payments.create(
+        number,
+        order["total_estimate"],
+        f"Заявка {number} · Клуб выпускников факультета права НИУ ВШЭ",
+        order["contact_email"],
+    )
+    await payments.record(number, payment)
+    url = secure_payment_url((payment.get("confirmation") or {}).get("confirmation_url"))
     if not url:
         raise ApiError(502, "Не удалось получить ссылку на оплату. Повторите позже.")
     return {"payment_url": url}
@@ -362,7 +358,11 @@ async def webhook(request: HttpRequest):
         return JsonResponse({"ok": False}, status=403, safe=False)
     try:
         body = json_body(request)
-        if not isinstance(body.get("event"), str) or not isinstance(body.get("object", {}).get("id"), str):
+        if (
+            not isinstance(body, dict)
+            or not isinstance(body.get("event"), str)
+            or not isinstance((body.get("object") or {}).get("id"), str)
+        ):
             raise ValueError
     except ValueError, AttributeError, TypeError:
         return JsonResponse({"ok": False}, status=400, safe=False)
@@ -370,7 +370,7 @@ async def webhook(request: HttpRequest):
         payment = await state.payments.fetch(body["object"]["id"])
     except ApiError:
         return JsonResponse({"ok": False}, status=502, safe=False)
-    settle = donation_webhook if payment.get("metadata", {}).get(DONATION_KEY) else order_webhook
+    settle = donation_webhook if (payment.get("metadata") or {}).get(DONATION_KEY) else order_webhook
     await settle(request, payment)
     return {"ok": True}
 
@@ -428,4 +428,4 @@ async def order_webhook(request, payment):
         )
     if order and outcome == "succeeded":
         await mail_paid(state, order)
-    await check_matched(request, payment, outcome, "order", payment.get("metadata", {}).get("order_number"))
+    await check_matched(request, payment, outcome, "order", (payment.get("metadata") or {}).get("order_number"))

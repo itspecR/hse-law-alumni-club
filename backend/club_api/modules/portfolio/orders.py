@@ -2,6 +2,7 @@ from club_api.core.errors import ApiError
 from club_api.domain import PORTFOLIO_CATALOG, rubles
 
 OPEN_STATUSES = ("new", "in_progress", "confirmed")
+LOCKED_PAYMENT_STATUSES = frozenset(("succeeded", "pending", "waiting_for_capture", "review", "awaiting"))
 CONTACT_LINE = "Мы свяжемся с Вами, чтобы согласовать договор и оплату."
 PRICE_PENDING_LINE = "Стоимость уточним при согласовании договора."
 LOCK_SQL = "SELECT id FROM {table} WHERE id=%s FOR UPDATE"
@@ -11,6 +12,7 @@ LOCKED_FIELDS = (
     "number",
     "type",
     "status",
+    "payment_status",
     "items_json",
     "member_discount",
     "office_discount",
@@ -31,6 +33,8 @@ def require_open(order, subject):
         raise ApiError(400, f"{subject.capitalize()} можно изменить только в заявке на программу клуба.")
     if order["status"] not in OPEN_STATUSES:
         raise ApiError(409, f"Заявка завершена или отменена, {subject} изменить нельзя.")
+    if order.get("payment_status") in LOCKED_PAYMENT_STATUSES:
+        raise ApiError(409, f"По заявке уже выставлена или получена оплата, {subject} изменить нельзя.")
 
 
 async def locked_order(state, id, connection):

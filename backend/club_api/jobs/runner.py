@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 from club_api.jobs.tasks import scheduled
 
 logger = logging.getLogger("club.jobs")
+JOB_TIMEOUT_SECONDS = 900
 
 
 class Jobs:
@@ -22,7 +23,7 @@ class Jobs:
         async def execute():
             started = time.monotonic()
             try:
-                await operation()
+                await asyncio.wait_for(operation(), timeout=JOB_TIMEOUT_SECONDS)
                 duration = round((time.monotonic() - started) * 1000)
                 logger.info(
                     "Задание %s выполнено за %d мс",
@@ -32,6 +33,11 @@ class Jobs:
                 )
             except asyncio.CancelledError:
                 raise
+            except TimeoutError:
+                from club_api.observability.errors import capture
+
+                capture("job_timeout")
+                logger.error("Задание %s превысило лимит времени", id, extra={"job": id, "status": "timeout"})
             except Exception:
                 from club_api.observability.errors import capture
 
@@ -55,7 +61,12 @@ class Jobs:
 
     async def loop(self):
         while True:
-            self.tick(datetime.now(ZoneInfo("Europe/Moscow")))
+            try:
+                self.tick(datetime.now(ZoneInfo("Europe/Moscow")))
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.error("Сбой планировщика фоновых заданий")
             await asyncio.sleep(5)
 
     async def start(self):

@@ -3,7 +3,7 @@ import logging
 from club_api.core.errors import ApiError
 from club_api.db.queries import acquire_lock
 from club_api.modules.auth.codes import forget_codes
-from club_api.modules.notifications.mail import EMAIL_CONFIRMATION_KIND, mail_user_lock
+from club_api.modules.notifications.mail import APPLICANT_MAIL_KIND, EMAIL_CONFIRMATION_KIND, mail_user_lock
 
 logger = logging.getLogger("club.members")
 DELETED_NAME = "Удаленный участник"
@@ -47,18 +47,30 @@ async def anonymize(state, alumni_id):
             )
             await forget_codes(connection, user_id)
             if user and user["role_name"] == "alumni" and user["email"]:
+                email = user["email"].lower().strip()
                 await connection.execute(
                     "DELETE FROM club_mail_outbox WHERE kind=%s AND owner_user_id IS NULL AND lower(to_addr)=%s",
-                    (EMAIL_CONFIRMATION_KIND, user["email"].lower().strip()),
+                    (EMAIL_CONFIRMATION_KIND, email),
+                )
+                await connection.execute(
+                    "DELETE FROM club_mail_outbox WHERE kind=%s AND owner_user_id IS NULL AND lower(to_addr)=%s",
+                    (APPLICANT_MAIL_KIND, email),
                 )
         await connection.execute("DELETE FROM club_social_reactions WHERE alumni_id=%s", (alumni_id,))
         await connection.execute("DELETE FROM club_social_membership WHERE alumni_id=%s", (alumni_id,))
+        await connection.execute("DELETE FROM club_telegram_links WHERE alumni_id=%s", (alumni_id,))
+        await connection.execute("DELETE FROM event_rsvps WHERE alumni_id=%s AND attended=false", (alumni_id,))
         await connection.execute(
-            "UPDATE alumni SET fio=%s,contacts_json=NULL,telegram_id=NULL,avatar=NULL,education_document=NULL,interests_json=NULL,edu_program=NULL,edu_level=NULL,cohort=NULL,verification_status='rejected',points_cached=0,status='alumni_left',user_id=NULL,mailing_consent_at=NULL,mailing_consent_version=NULL,token_version=COALESCE(token_version,0)+1 WHERE id=%s",
+            "UPDATE alumni SET fio=%s,contacts_json=NULL,telegram_id=NULL,avatar=NULL,education_document=NULL,"
+            "interests_json=NULL,edu_program=NULL,edu_level=NULL,cohort=NULL,verification_status='rejected',"
+            "points_cached=0,level_cached='graduate',personal_discount=0,podcast_sub_until=NULL,"
+            "podcast_reminder_sent=false,referral_code=NULL,status='alumni_left',user_id=NULL,"
+            "mailing_consent_at=NULL,mailing_consent_version=NULL,token_version=COALESCE(token_version,0)+1 WHERE id=%s",
             (DELETED_NAME, alumni_id),
         )
         await connection.execute(
-            "UPDATE orders SET contact_fio=%s,contact_phone='-',contact_email='-',address=NULL,comment=NULL WHERE alumni_id=%s",
+            "UPDATE orders SET contact_fio=%s,contact_phone='-',contact_email='-',address=NULL,comment=NULL,"
+            "organization=NULL,office_reason=NULL WHERE alumni_id=%s",
             (DELETED_NAME, alumni_id),
         )
         await connection.execute(

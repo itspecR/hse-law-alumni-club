@@ -26,6 +26,7 @@ from mariadb_restore import restore, restore_site
 MIN_BUILD_FREE_BYTES = 5 * 1024**3
 CERTIFICATE_WARNING_SECONDS = 14 * 24 * 3600
 DEPLOY_STEPS = 7
+RETAINED_OPERATOR_IMAGES = 5
 
 
 def step(number, text):
@@ -93,6 +94,35 @@ def monitor(context):
     print("Мониторинг: сайт, API, TLS, контейнеры и свежесть копии проверены")
 
 
+def prune_retained_operator_images(project, current_tag):
+    prefix = project + "-operator:retained-"
+    try:
+        rows = output(
+            [
+                "docker",
+                "image",
+                "ls",
+                "--format",
+                "{{.CreatedAt}}\t{{.Repository}}:{{.Tag}}",
+                project + "-operator",
+            ]
+        ).splitlines()
+    except subprocess.CalledProcessError:
+        return
+    retained = []
+    for row in rows:
+        created, _, ref = row.partition("\t")
+        if ref.startswith(prefix):
+            retained.append((created, ref))
+    retained.sort(reverse=True)
+    for _, ref in retained[RETAINED_OPERATOR_IMAGES:]:
+        if ref != current_tag:
+            try:
+                output(["docker", "image", "rm", ref])
+            except subprocess.CalledProcessError:
+                pass
+
+
 def deploy(context):
     commit = revision()
     if os.geteuid() != 0:
@@ -102,15 +132,16 @@ def deploy(context):
     previous = context.state / "last-deploy.json"
     if previous.exists():
         deployed = json.loads(previous.read_text())
-        output(
-            [
-                "docker",
-                "image",
-                "tag",
-                deployed["operator_image"],
-                context.project + "-operator:retained-" + deployed["commit"],
-            ]
-        )
+        if deployed.get("operator_image") and image_present(deployed["operator_image"]):
+            output(
+                [
+                    "docker",
+                    "image",
+                    "tag",
+                    deployed["operator_image"],
+                    context.project + "-operator:retained-" + deployed["commit"],
+                ]
+            )
     step(2, "Собираем образы: первая сборка – несколько минут, обновление только кода – секунды")
     with_retries(
         lambda: context.execute(
@@ -150,7 +181,9 @@ def deploy(context):
         step(7, "Проверяем TLS, сайт и /api/ready")
         context.verify_http()
         operator_image = output(["docker", "image", "inspect", "-f", "{{.Id}}", context.values["CLUB_OPERATOR_IMAGE"]])
-        output(["docker", "image", "tag", operator_image, context.project + "-operator:retained-" + commit])
+        retained_tag = context.project + "-operator:retained-" + commit
+        output(["docker", "image", "tag", operator_image, retained_tag])
+        prune_retained_operator_images(context.project, retained_tag)
         record(
             context,
             "last-deploy",
@@ -194,13 +227,14 @@ def main():
         if os.geteuid() != 0:
             raise ValueError("Запустите обслуживание через sudo")
         context = Context(path)
+        if args.command == "monitor":
+            monitor(context)
+            return 0
         with context.lock():
             if args.command == "deploy":
                 deploy(context)
             elif args.command == "preflight":
                 preflight(context)
-            elif args.command == "monitor":
-                monitor(context)
             elif args.command == "backup":
                 backup(context)
             elif args.command == "prepare-restore":
