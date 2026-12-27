@@ -3,6 +3,7 @@ import functools
 import hashlib
 import json
 import logging
+import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -16,6 +17,7 @@ from club_api.db.config import database_config
 
 logger = logging.getLogger("club.db")
 MAX_CONNECTIONS = 6
+POOL_IDLE_SECONDS = 30
 
 
 @functools.lru_cache(maxsize=1)
@@ -80,6 +82,20 @@ class Connection:
         self.connection.ensure_connection()
         with self.connection.cursor() as cursor:
             cursor.execute("SET SESSION max_statement_time=15, innodb_lock_wait_timeout=5")
+
+    def healthy(self):
+        if not self.connection or self.connection.connection is None:
+            return False
+        connections["default"] = self.connection
+        return self.connection.is_usable()
+
+    def reset_for_pool(self):
+        if not self.connection or self.in_transaction or not self.connection.get_autocommit():
+            return False
+        connections["default"] = self.connection
+        with self.connection.cursor() as cursor:
+            cursor.execute("SELECT RELEASE_ALL_LOCKS()")
+        return True
 
     def query(self, query, params):
         with self.connection.cursor() as cursor:
@@ -149,25 +165,60 @@ class Database:
         self.config = database_config(url)
         self.pool = bool(url)
         self.slots = asyncio.Semaphore(MAX_CONNECTIONS)
+        self.idle = []
 
     async def open(self):
         if self.pool:
             await self.rows("SELECT 1 AS ready")
 
     async def close(self):
-        pass
+        pooled, self.idle = self.idle, []
+        for connection, _ in pooled:
+            await connection.close()
+
+    async def acquire(self):
+        now = time.monotonic()
+        while self.idle:
+            connection, returned_at = self.idle.pop()
+            if now - returned_at <= POOL_IDLE_SECONDS:
+                try:
+                    if await connection.run(connection.healthy):
+                        return connection
+                except Exception:
+                    logger.debug("Соединение базы данных из пула недоступно")
+            await connection.close()
+        connection = Connection(self.config)
+        try:
+            await connection.run(connection.connect)
+        except BaseException:
+            await connection.close()
+            raise
+        return connection
+
+    async def release(self, connection, *, reusable):
+        if reusable and len(self.idle) < MAX_CONNECTIONS:
+            try:
+                if await connection.run(connection.reset_for_pool):
+                    self.idle.append((connection, time.monotonic()))
+                    return
+            except Exception:
+                logger.debug("Не удалось вернуть соединение базы данных в пул")
+        await connection.close()
 
     @asynccontextmanager
     async def connection(self):
         if not self.pool:
             raise ApiError(503, "Транзакционное оформление не настроено.")
         async with self.slots:
-            connection = Connection(self.config)
+            connection = await self.acquire()
+            failed = False
             try:
-                await connection.run(connection.connect)
                 yield connection
+            except BaseException:
+                failed = True
+                raise
             finally:
-                await connection.close()
+                await self.release(connection, reusable=not failed)
 
     @asynccontextmanager
     async def transaction(self):

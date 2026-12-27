@@ -41,7 +41,7 @@ async def sync_source(state, pacer, source):
         items = await asyncio.to_thread(parse_source, html, source["url"])
         if not items:
             raise ApiError(502, "Публикации не найдены.")
-        known = await known_urls(state)
+        known = await known_urls(state, [item["source_url"] for item in items])
         fresh = [item for item in items if item["source_url"] not in known][:MAX_IMPORTS_PER_RUN]
         added = sum([await import_item(state, pacer, source["id"], item) for item in fresh])
         await record_success(state, source["id"], len(items), added)
@@ -65,7 +65,24 @@ def failure(error):
     return error.message if isinstance(error, ApiError) else FAILED
 
 
-async def known_urls(state):
+async def known_urls(state, urls=None):
+    if urls is not None:
+        unique = list(dict.fromkeys(urls))
+        if not unique:
+            return set()
+        inbox = await state.store.read(
+            "club_news_inbox",
+            filters={"source_url": {"_in": unique}, "state": {"_neq": "new"}},
+            fields=("source_url",),
+            limit=-1,
+        )
+        published = await state.store.read(
+            "news",
+            filters={"source_url": {"_in": unique}},
+            fields=("source_url",),
+            limit=-1,
+        )
+        return {row["source_url"] for row in (*inbox, *published) if row["source_url"]}
     rows = await state.database.rows(
         "SELECT source_url FROM club_news_inbox WHERE state<>'new' "
         "UNION SELECT source_url FROM news WHERE source_url IS NOT NULL"

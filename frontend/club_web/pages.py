@@ -1,4 +1,6 @@
 import asyncio
+import copy
+import functools
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -161,11 +163,36 @@ OFFICE_ENDPOINTS = {
 }
 
 
-def resource(name):
+def _resource_path(name):
     path = Path(__file__).parent / "data" / name
     if not path.is_file():
         path = Path(__file__).resolve().parents[2] / "data" / name
-    return json.loads(path.read_text(encoding="utf-8"))
+    return path
+
+
+@functools.lru_cache(maxsize=32)
+def _load_resource_text(path_str, mtime_ns):
+    return Path(path_str).read_text(encoding="utf-8")
+
+
+def resource(name):
+    path = _resource_path(name)
+    return json.loads(_load_resource_text(str(path), path.stat().st_mtime_ns))
+
+
+_DEFAULT_RESOURCE = resource
+
+
+@functools.lru_cache(maxsize=2)
+def _cached_changes(path_str, mtime_ns):
+    return parse_changes(json.loads(_load_resource_text(path_str, mtime_ns)))
+
+
+def loaded_changes():
+    if resource is not _DEFAULT_RESOURCE:
+        return parse_changes(resource("changes.json"))
+    path = _resource_path("changes.json")
+    return copy.deepcopy(_cached_changes(str(path), path.stat().st_mtime_ns))
 
 
 LEGAL_FILES = {
@@ -296,7 +323,7 @@ def live_view(path):
 
 
 def recent_changes():
-    snapshot = parse_changes(resource("changes.json"))
+    snapshot = loaded_changes()
     return select_changes(snapshot["items"], {"view": "digest" if snapshot["mode"] == "channel" else "all"})[
         :HOME_CHANGES
     ]
@@ -345,7 +372,7 @@ def footer_navigation():
 
 
 def changes_items():
-    return parse_changes(resource("changes.json"))["items"] if features.CHANGES_ENABLED else None
+    return loaded_changes()["items"] if features.CHANGES_ENABLED else None
 
 
 class Page:
@@ -411,15 +438,20 @@ def home_sections(saved):
 
 async def home_page(page):
     data, load = page.data, page.load
-    *_, data["campaign"] = await asyncio.gather(
+    tasks = [
         load("page", "/pages/home", {}),
         load("news", "/news?limit=3", []),
-        load("programs", "/programs", []),
         load("portfolio", "/portfolio", []),
         load("events", "/events", []),
         load("podcasts", "/podcasts", {"items": []}),
         current_campaign(page.api),
-    )
+    ]
+    if features.DPO_ENABLED:
+        tasks.append(load("programs", "/programs", []))
+    else:
+        data["programs"] = []
+    results = await asyncio.gather(*tasks)
+    data["campaign"] = results[5]
     data["home_texts"] = resource("home-data.json")
     data["campaign_wave"] = WAVE
     data["hero"] = (data["page"].get("blocks") or {}).get("hero") or {}
@@ -437,7 +469,7 @@ async def home_page(page):
 
 
 async def catalog_page(page):
-    data, load, params, path, authorized = page.data, page.load, page.params, page.path, page.authorized
+    data, load, params, path = page.data, page.load, page.params, page.path
     kind = "dpo" if path == "/dpo" else "merch"
     await load("items", "/programs" if kind == "dpo" else "/products", [])
     data["kind"] = kind
@@ -461,8 +493,6 @@ async def catalog_page(page):
             data["items"].sort(key=lambda item: item.get("price") or 0)
         elif params.get("sort") == "price-desc":
             data["items"].sort(key=lambda item: -(item.get("price") or 0))
-    if authorized:
-        await load("me", "/me", {})
 
 
 async def portfolio_list_page(page):
@@ -509,13 +539,17 @@ async def merch_item_page(page):
 
 async def search_page(page):
     data, load, params = page.data, page.load, page.params
-    await asyncio.gather(
+    tasks = [
         load("portfolio_programs", "/portfolio", []),
-        load("programs", "/programs", []),
         load("news", "/news", []),
         load("events", "/events", []),
         load("podcasts", "/podcasts", {"items": []}),
-    )
+    ]
+    if features.DPO_ENABLED:
+        tasks.append(load("programs", "/programs", []))
+    else:
+        data["programs"] = []
+    await asyncio.gather(*tasks)
     needle = params.get("q", "").casefold().replace("ё", "е").strip()
     groups = search_groups(
         page_items(data["portfolio_programs"]),
@@ -607,7 +641,7 @@ async def changes_soon_page(page):
 
 async def changes_page(page):
     data, params, path = page.data, page.params, page.path
-    snapshot = parse_changes(resource("changes.json"))
+    snapshot = loaded_changes()
     data["snapshot"] = snapshot
     data["item"] = (
         next((item for item in snapshot["items"] if item["id"] == path.rsplit("/", 1)[1]), None)
@@ -701,10 +735,12 @@ async def give_page(page):
 
 async def campaign_page(page):
     data, load, path = page.data, page.load, page.path
-    campaign = await load("item", "/campaigns/" + quote(path.rsplit("/", 1)[1], safe=""), {})
+    campaign, _ = await asyncio.gather(
+        load("item", "/campaigns/" + quote(path.rsplit("/", 1)[1], safe=""), {}),
+        load("donation", "/donations/config", {"enabled": False, "card": False, "transfer": False}),
+    )
     if not campaign:
         return
-    await load("donation", "/donations/config", {"enabled": False, "card": False, "transfer": False})
     amounts, chosen = form_amounts(campaign, GIVE_AMOUNTS, GIVE_CHOSEN)
     data.update(
         title=campaign["title"],
@@ -751,50 +787,68 @@ async def office_page(page):
     data["role"] = data["session"]["role"]
     data["full_admin"] = data["role"] in FULL_ADMIN_ROLES
     data["office_groups"] = visible_groups(data["full_admin"])
-    await office_records(page, section)
-    await office_extras(page, section)
+    await asyncio.gather(office_records(page, section), office_extras(page, section))
     office_rows(data, page.params, section)
 
 
 async def office_records(page, section):
     data, load, params = page.data, page.load, page.params
-    if section == "support":
-        await load("bot", "/admin/bot-status", {})
     if section == "support" and data["role"] not in FULL_ADMIN_ROLES:
+        await load("bot", "/admin/bot-status", {})
         data["records"] = []
     elif section == "pages":
-        await load("record", "/admin/pages/home", {})
-        data["about_record"] = await page_texts(page.api, "about")
+        _, data["about_record"] = await asyncio.gather(
+            load("record", "/admin/pages/home", {}),
+            page_texts(page.api, "about"),
+        )
         data["about_defaults"] = resource("about-data.json")
         data["home_defaults"] = resource("home-data.json")
     else:
         query = urlencode({key: params[key] for key in OFFICE_QUERY_KEYS if key in params})
-        await load("records", OFFICE_ENDPOINTS[section] + ("?" + query if query else ""), [])
+        tasks = [load("records", OFFICE_ENDPOINTS[section] + ("?" + query if query else ""), [])]
+        if section == "support":
+            tasks.append(load("bot", "/admin/bot-status", {}))
+        await asyncio.gather(*tasks)
 
 
 async def office_extras(page, section):
     data, load, params = page.data, page.load, page.params
     full_admin = data["role"] in FULL_ADMIN_ROLES
+    tasks = []
     if section == "overview":
-        await load("health", "/admin/system-health", {})
+        tasks.append(load("health", "/admin/system-health", {}))
     if section == "programs":
-        await load("dpo_sync", "/admin/dpo-sync", {})
+        tasks.append(load("dpo_sync", "/admin/dpo-sync", {}))
     if section == "members" and full_admin:
-        data["point_programs"] = point_program_groups(
-            page_items(await load("point_programs", "/admin/point-programs", []))
-        )
+
+        async def load_point_programs():
+            data["point_programs"] = point_program_groups(
+                page_items(await load("point_programs", "/admin/point-programs", []))
+            )
+
+        tasks.append(load_point_programs())
     for source in choice_sources(section):
-        rows = page_items(await load("choices:" + source, OFFICE_ENDPOINTS[source], []))
-        data["office_options"][source] = choice_options(source, rows)
-        data["office_names"][source] = {row["id"]: row["label"] for row in data["office_options"][source]}
+
+        async def load_choice(src=source):
+            rows = page_items(await load("choices:" + src, OFFICE_ENDPOINTS[src], []))
+            data["office_options"][src] = choice_options(src, rows)
+            data["office_names"][src] = {row["id"]: row["label"] for row in data["office_options"][src]}
+
+        tasks.append(load_choice())
     if section == "orders":
-        data["office_cohorts"] = cohort_options(page_items(await load("cohorts", "/admin/cohorts", [])))
+
+        async def load_cohorts():
+            data["office_cohorts"] = cohort_options(page_items(await load("cohorts", "/admin/cohorts", [])))
+
+        tasks.append(load_cohorts())
     if section == "campaigns" and params.get("id") not in (None, "", NEW_RECORD):
-        await load("campaign_donors", "/admin/campaigns/" + quote(params["id"], safe="") + "/donors", {})
+        tasks.append(load("campaign_donors", "/admin/campaigns/" + quote(params["id"], safe="") + "/donors", {}))
     if params.get("id") and section == "events":
-        await load("roster", "/admin/events/" + quote(params["id"], safe="") + "/rsvps", [])
+        tasks.append(load("roster", "/admin/events/" + quote(params["id"], safe="") + "/rsvps", []))
     if params.get("id") and section == "members" and full_admin:
-        await load("point_history", "/admin/members/" + quote(params["id"], safe="") + "/points", {})
+        tasks.append(load("point_history", "/admin/members/" + quote(params["id"], safe="") + "/points", {}))
+    if tasks:
+        await asyncio.gather(*tasks)
 
 
 def office_rows(data, params, section):
@@ -886,8 +940,6 @@ async def context(api, path, params, authorized=False):
     }
     data["point_values"] = {rule["reason"]: rule["points"] for rule in data["domain"]["point_rules"]}
 
-    if not path.startswith("/admin"):
-        data["registration_open"] = await registration_open(api)
     page = Page(api, path, params, authorized, template, data)
     routes = (
         tuple(
@@ -897,6 +949,14 @@ async def context(api, path, params, authorized=False):
         else PAGE_ROUTES
     )
     handler = next((handler for matches, handler in routes if matches(page)), None)
-    if handler:
-        await handler(page)
+    if not path.startswith("/admin") and handler is not support_page:
+        if handler:
+            data["registration_open"], _ = await asyncio.gather(registration_open(api), handler(page))
+        else:
+            data["registration_open"] = await registration_open(api)
+    else:
+        if not path.startswith("/admin"):
+            data["registration_open"] = await registration_open(api)
+        if handler:
+            await handler(page)
     return data

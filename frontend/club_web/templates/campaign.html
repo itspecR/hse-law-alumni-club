@@ -7,17 +7,17 @@
 <section class="camp-hero" aria-labelledby="camp-title">
 <div class="lux-wrap camp-hero__grid">
 <div class="camp-hero__text">
-<p class="camp-eyebrow lux-reveal">Сбор клуба</p>
-<h1 class="camp-hero__title lux-reveal" id="camp-title" style="--d:1">{{ campaign.title }}</h1>
-{% if campaign.subtitle %}<p class="camp-hero__sub lux-reveal" style="--d:2">{{ campaign.subtitle }}</p>{% endif %}
-{% if campaign.lede %}<p class="lux-lede camp-hero__lede lux-reveal" style="--d:3">{{ campaign.lede }}</p>{% endif %}
+<p class="camp-eyebrow">Сбор клуба</p>
+<h1 class="camp-hero__title" id="camp-title">{{ campaign.title }}</h1>
+{% if campaign.subtitle %}<p class="camp-hero__sub">{{ campaign.subtitle }}</p>{% endif %}
+{% if campaign.lede %}<p class="lux-lede camp-hero__lede">{{ campaign.lede }}</p>{% endif %}
 <div class="camp-hero__acts"><a href="#camp-story" class="foc lux-btn">О программе</a><a href="#camp-support" class="foc lux-btn lux-btn--ghost">Поддержать сбор</a></div>
 </div>
-<div class="camp-hero__art lux-reveal" style="--d:2">{{ wave(campaign_wave,'camp-hero-wave') }}</div>
+<div class="camp-hero__art">{{ wave(campaign_wave,'camp-hero-wave') }}</div>
 </div>
 {% if campaign_facts %}
 <div class="lux-wrap">
-<dl class="camp-facts lux-reveal" style="--d:4">
+<dl class="camp-facts">
 {% for label,value in campaign_facts %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
 </dl>
 </div>

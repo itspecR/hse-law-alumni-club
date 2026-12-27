@@ -1,4 +1,5 @@
-from collections import Counter
+import asyncio
+from collections import Counter, defaultdict
 from datetime import UTC, datetime, timedelta
 
 from club_api.core.models import count, group_count
@@ -21,42 +22,62 @@ async def sum_field(store, table, field, filters=None):
 
 async def overview(state):
     store, now = state.store, normalize(datetime.now(UTC))
-    orders = await group_count(store, "orders", ("status", "payment_status"))
-    alumni = await group_count(store, "alumni", ("verification_status",))
-    programs = await group_count(store, "programs", ("enrollment",), PUBLISHED_DPO)
-    friends = await group_count(store, "alumni_friends", ("status",), {"status": {"_in": ["accepted", "pending"]}})
+    (
+        orders,
+        alumni,
+        programs,
+        friends,
+        events,
+        points_total,
+        podcast_subscribers,
+        push_subs_count,
+        products_count,
+        news_count,
+        podcasts_count,
+    ) = await asyncio.gather(
+        group_count(store, "orders", ("status", "payment_status")),
+        group_count(store, "alumni", ("verification_status",)),
+        group_count(store, "programs", ("enrollment",), PUBLISHED_DPO),
+        group_count(store, "alumni_friends", ("status",), {"status": {"_in": ["accepted", "pending"]}}),
+        store.read(
+            "events",
+            filters={"status": {"_eq": "published"}, "starts_at": {"_gte": now}},
+            fields=("id", "title", "starts_at"),
+            sort=("starts_at",),
+            limit=1,
+        ),
+        sum_field(store, "alumni", "points_cached"),
+        count(store, "alumni", {"podcast_sub_until": {"_gte": now}}),
+        count(store, "push_subs"),
+        count(store, "products", {"status": {"_eq": "published"}}),
+        count(store, "news", {"status": {"_eq": "published"}}),
+        count(store, "podcasts", {"status": {"_eq": "published"}}),
+    )
 
     def total(rows, field=None, value=None):
         return sum(row["count"] for row in rows if field is None or row[field] == value)
 
-    events = await store.read(
-        "events",
-        filters={"status": {"_eq": "published"}, "starts_at": {"_gte": now}},
-        fields=("id", "title", "starts_at"),
-        sort=("starts_at",),
-        limit=1,
-    )
-    result = {
+    return {
         "new_orders": total(orders, "status", "new"),
         "orders_count": total(orders),
         "orders_paid": total(orders, "payment_status", "succeeded"),
         "pending_verifications": total(alumni, "verification_status", "pending"),
         "alumni_count": total(alumni),
         "alumni_verified": total(alumni, "verification_status", "verified"),
-        "points_total": await sum_field(store, "alumni", "points_cached"),
+        "points_total": points_total,
         "programs_total": total(programs),
         "programs_actual": total(programs) - total(programs, "enrollment", "nonactual"),
         "friendships": total(friends, "status", "accepted"),
         "friend_requests": total(friends, "status", "pending"),
-        "podcast_subscribers": await count(store, "alumni", {"podcast_sub_until": {"_gte": now}}),
-        "push_subs_count": await count(store, "push_subs"),
+        "podcast_subscribers": podcast_subscribers,
+        "push_subs_count": push_subs_count,
         "next_event": {**events[0], "rsvps": await count(store, "event_rsvps", {"event_id": {"_eq": events[0]["id"]}})}
         if events
         else None,
+        "products_count": products_count,
+        "news_count": news_count,
+        "podcasts_count": podcasts_count,
     }
-    for key, table in (("products_count", "products"), ("news_count", "news"), ("podcasts_count", "podcasts")):
-        result[key] = await count(store, table, {"status": {"_eq": "published"}})
-    return result
 
 
 def days_in_range(days, now):
@@ -193,13 +214,18 @@ async def analytics(state, range="30d", now=None):
     plays = await store.read(
         "podcast_plays", filters={"created_at": {"_gte": cutoff}}, fields=("podcast_id", "alumni_id"), limit=-1
     )
-    play_counts = Counter(row["podcast_id"] for row in plays)
+    play_counts = Counter()
+    listeners_by_podcast = defaultdict(set)
+    for row in plays:
+        pid = row["podcast_id"]
+        play_counts[pid] += 1
+        listeners_by_podcast[pid].add(row["alumni_id"])
     podcasts_top = [
         {
             "podcast_id": id,
             "title": episodes.get(id, id),
             "plays": amount,
-            "listeners": len({row["alumni_id"] for row in plays if row["podcast_id"] == id}),
+            "listeners": len(listeners_by_podcast[id]),
         }
         for id, amount in play_counts.most_common(10)
     ]

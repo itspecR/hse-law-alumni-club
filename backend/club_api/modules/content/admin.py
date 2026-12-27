@@ -8,7 +8,7 @@ from pydantic import Field, field_validator
 from club_api.core.errors import ApiError
 from club_api.core.models import club_moment, guid, partial, touched, web_url, with_slug
 from club_api.core.schemas import Body
-from club_api.core.views import api_view, endpoint, parse_body
+from club_api.core.views import api_view, defer, endpoint, parse_body
 from club_api.modules.auth.service import require_admin
 from club_api.modules.catalog.scope import DPO_PROGRAMS
 from club_api.modules.content.home_sections import (
@@ -184,8 +184,10 @@ def content_crud(
             },
         )
         if notify and data.get("status") == "published":
-            await request.services.push.to_all(
-                {"title": notify, "body": data["title"], "url": route.replace("/admin", "")}
+            defer(
+                request,
+                request.services.push.to_all,
+                {"title": notify, "body": data["title"], "url": route.replace("/admin", "")},
             )
         warnings = check(data) if check else []
         return {

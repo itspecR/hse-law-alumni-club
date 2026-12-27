@@ -131,6 +131,26 @@ def mentions(fields):
     return " OR ".join(f'''LOCATE(%s,COALESCE(CAST("{field}" AS CHAR),''))>0''' for field in fields)
 
 
+PUBLISHED_IMAGE_PARTS = tuple(
+    (
+        table,
+        tuple(name for name in MEDIA_FIELDS[table] if name != "audio_url"),
+        "status IN ('published','done')" if table == "events" else "status='published'",
+    )
+    for table in sorted(MEDIA_FIELDS)
+    if table != "alumni"
+)
+PUBLISHED_IMAGE_SQL = (
+    "SELECT 1 FROM ("
+    + " UNION ALL ".join(
+        f'''(SELECT 1 AS found FROM "{table}" WHERE {status} AND ({mentions(fields)}) LIMIT 1)'''
+        for table, fields, status in PUBLISHED_IMAGE_PARTS
+    )
+    + ") AS published_refs LIMIT 1"
+)
+PUBLISHED_IMAGE_PARAM_COUNT = sum(len(fields) for _, fields, _ in PUBLISHED_IMAGE_PARTS)
+
+
 def render_thumbnail(data):
     if sniff_media(data[:512]) not in IMAGE_TYPES:
         raise ApiError(415, "Не удалось прочитать изображение.")
@@ -191,20 +211,15 @@ class Media:
         )
         return bool(rows)
 
-    async def is_published_image(self, id):
+    async def published_image_file(self, id):
         file = await self.get(id)
         if not file or await self.is_personal(file):
-            return False
-        for table in sorted(MEDIA_FIELDS):
-            if table == "alumni":
-                continue
-            fields = [name for name in MEDIA_FIELDS[table] if name != "audio_url"]
-            condition = mentions(fields)
-            status = "status IN ('published','done')" if table == "events" else "status='published'"
-            query = f'''SELECT id FROM "{table}" WHERE {status} AND ({condition}) LIMIT 1'''
-            if await self.state.database.rows(query, [id] * len(fields)):
-                return True
-        return False
+            return None
+        found = await self.state.database.rows(PUBLISHED_IMAGE_SQL, [id] * PUBLISHED_IMAGE_PARAM_COUNT)
+        return file if found else None
+
+    async def is_published_image(self, id):
+        return bool(await self.published_image_file(id))
 
     async def list(self, page, limit, search):
         pattern = "%" + re.sub("[\\\\%_]", lambda match: "\\" + match[0], search) + "%"
@@ -388,8 +403,8 @@ class Media:
             headers={"Content-Security-Policy": SANDBOX_CSP, "Cache-Control": "public, max-age=300"},
         )
 
-    async def stream(self, id, *, kind, range=None, cache="private, no-store", download=None):
-        file = await self.get(id)
+    async def stream(self, id, *, kind, range=None, cache="private, no-store", download=None, file=None):
+        file = file if file is not None else await self.get(id)
         if not file or file["storage"] != "local":
             raise ApiError(404, "Файл не найден.")
         try:

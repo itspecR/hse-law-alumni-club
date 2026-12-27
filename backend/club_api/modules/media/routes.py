@@ -27,9 +27,12 @@ async def upload_form(request):
 @api_view
 async def public_media(request: HttpRequest, fileId: str):
     media, id = (request.services.media, guid(fileId))
-    if not await media.is_published_image(id):
+    file = await media.published_image_file(id)
+    if not file:
         raise ApiError(404, "Файл не найден.")
-    return await media.stream(id, kind="image", range=request.headers.get("range"), cache="public, max-age=300")
+    return await media.stream(
+        id, kind="image", range=request.headers.get("range"), cache="public, max-age=300", file=file
+    )
 
 
 @api_view(permission=require_admin)
@@ -77,7 +80,10 @@ async def office_content(request: HttpRequest, fileId: str):
     media, id = (request.services.media, guid(fileId))
     file = await office_file(media, id)
     return await media.stream(
-        id, kind="image" if (file["type"] or "").startswith("image/") else "audio", range=request.headers.get("range")
+        id,
+        kind="image" if (file["type"] or "").startswith("image/") else "audio",
+        range=request.headers.get("range"),
+        file=file,
     )
 
 

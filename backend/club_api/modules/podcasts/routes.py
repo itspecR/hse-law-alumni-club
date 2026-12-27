@@ -311,7 +311,8 @@ urlpatterns = content_crud(
 @api_view(permission=require_admin)
 async def subscribers(request: HttpRequest):
     await require_admin(request)
-    store = request.services.store
+    state = request.services
+    store = state.store
     now = datetime.now(UTC)
     subs = await store.read(
         "alumni",
@@ -321,8 +322,16 @@ async def subscribers(request: HttpRequest):
         limit=-1,
     )
     active = [row for row in subs if parse_date(row["podcast_sub_until"]) > now]
-    plays = await store.read("podcast_plays", fields=("podcast_id", "alumni_id", "created_at"), limit=-1)
     episodes = await store.read("podcasts", fields=("id", "title", "is_free"), sort=("sort",), limit=-1)
+    cutoff_30d = now - timedelta(days=30)
+    play_rows = await state.database.rows(
+        "SELECT podcast_id, COUNT(*) AS plays, COUNT(DISTINCT alumni_id) AS listeners, "
+        "CAST(COALESCE(SUM(CASE WHEN created_at>=%s THEN 1 ELSE 0 END),0) AS SIGNED) AS plays_30d "
+        "FROM podcast_plays GROUP BY podcast_id",
+        (cutoff_30d,),
+    )
+    by_id = {str(row["podcast_id"]): row for row in play_rows}
+    plays_total = sum(int(row["plays"]) for row in play_rows)
     items = [
         {
             "id": row["id"],
@@ -337,14 +346,14 @@ async def subscribers(request: HttpRequest):
     ]
     stats = []
     for episode in episodes:
-        mine = [play for play in plays if play["podcast_id"] == episode["id"]]
+        counts = by_id.get(episode["id"], {})
         stats.append(
             {
                 **episode,
                 "is_free": bool(episode["is_free"]),
-                "plays": len(mine),
-                "listeners": len({play["alumni_id"] for play in mine}),
-                "plays_30d": sum(parse_date(play["created_at"]) >= now - timedelta(days=30) for play in mine),
+                "plays": int(counts.get("plays") or 0),
+                "listeners": int(counts.get("listeners") or 0),
+                "plays_30d": int(counts.get("plays_30d") or 0),
             }
         )
     return {
@@ -352,6 +361,6 @@ async def subscribers(request: HttpRequest):
         "expiring_30d": sum(parse_date(row["podcast_sub_until"]) <= now + timedelta(days=30) for row in active),
         "expired": len(subs) - len(active),
         "items": items,
-        "plays_total": len(plays),
+        "plays_total": plays_total,
         "by_podcast": sorted(stats, key=lambda row: -row["plays"]),
     }

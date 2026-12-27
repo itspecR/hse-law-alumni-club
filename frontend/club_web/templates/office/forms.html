@@ -24,7 +24,7 @@
 {% endmacro %}
 {% macro image_input(label,value,name='',field='') %}
 <span class="office-image" data-image-field>
-<img src="{{ value|media }}" alt="" width="96" height="96" data-image-preview {% if not value %}hidden{% endif %}>
+<img {% if value %}src="{{ value|media }}" {% endif %}alt="" width="96" height="96" data-image-preview {% if not value %}hidden{% endif %}>
 <input type="hidden" {% if name %}name="{{ name }}"{% endif %} {% if field %}data-new-field="{{ field }}"{% endif %} value="{{ value or '' }}" data-image-value>
 <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="{{ label }}" data-image-upload>
 <small class="office-hint">JPEG, PNG или WebP, до&nbsp;5&nbsp;МБ.</small>

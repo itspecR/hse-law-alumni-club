@@ -33,9 +33,12 @@ function renderPreview(form, preview) {
   enrollment.classList.toggle("program-status--open", form.elements.namedItem("enrollment")?.value === OPEN);
 }
 
+let blockObserver = null;
+
 function markBlocks(root) {
+  blockObserver?.disconnect();
   const links = [...root.querySelectorAll("[data-block-link]")];
-  const observer = new IntersectionObserver(entries => {
+  blockObserver = new IntersectionObserver(entries => {
     const visible = entries.filter(entry => entry.isIntersecting).map(entry => entry.target.id);
     if (!visible.length) return;
     links.forEach(link => {
@@ -43,7 +46,7 @@ function markBlocks(root) {
       else link.removeAttribute("aria-current");
     });
   }, { rootMargin: "-20% 0px -70% 0px" });
-  root.querySelectorAll(".program-editor__block").forEach(block => observer.observe(block));
+  root.querySelectorAll(".program-editor__block").forEach(block => blockObserver.observe(block));
 }
 
 export function prepareProgramEditor() {

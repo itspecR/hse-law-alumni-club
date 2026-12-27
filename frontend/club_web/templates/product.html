@@ -11,7 +11,7 @@
 <div class="site-gallery">
 {% for image in item.images or [] %}
 {% if image|media %}
-<div class="site-product-photo"><img src="{{ image|media }}" alt="{{ item.title }}" width="800" height="800" loading="lazy" decoding="async"></div>
+<div class="site-product-photo"><img src="{{ image|media }}" alt="{{ item.title }}" width="800" height="800"{% if not loop.first %} loading="lazy"{% else %} fetchpriority="high"{% endif %} decoding="async"></div>
 {% endif %}
 {% endfor %}
 </div>

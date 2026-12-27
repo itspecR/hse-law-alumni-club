@@ -55,6 +55,18 @@ async def donated(state, campaign_id):
     return int(rows[0]["donated"])
 
 
+async def donated_by_campaigns(state, campaign_ids):
+    if not campaign_ids:
+        return {}
+    rows = await state.store.aggregate(
+        "club_donations",
+        filters={"campaign_id": {"_in": campaign_ids}, "status": {"_eq": SUCCEEDED}},
+        group=("campaign_id",),
+        sum_field="amount",
+    )
+    return {row["campaign_id"]: int(row["sum"]["amount"] or 0) for row in rows}
+
+
 async def shown(state, campaign):
     visible = {name: value for name, value in campaign.items() if name not in INTERNAL_FIELDS}
     return {**visible, **progress(campaign, await donated(state, campaign["id"]))}

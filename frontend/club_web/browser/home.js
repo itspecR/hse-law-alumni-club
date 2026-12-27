@@ -1,21 +1,23 @@
-import { hidePastStarts } from "./catalog.js";
-import { prepareThemis } from "./themis.js";
-
 const REVEAL_MARGIN = "0px 0px -8% 0px";
 const FOCUS_GAP = 8;
 const PROGRESS_READERS = ".lux-hero__figure, .lux-hero__word, .lux-hero__foot, .lux-hero__next";
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 let hero = null;
+let heroStage = null;
+let heroTravel = 0;
 let readers = [];
 let painted = "";
 let farFrom = 1;
 let queued = false;
 let revealer = null;
 
+function measureHero() {
+  heroTravel = hero && heroStage ? hero.offsetHeight - heroStage.offsetHeight : 0;
+}
+
 function heroProgress() {
-  const travel = hero.offsetHeight - hero.querySelector(".lux-hero__stage").offsetHeight;
-  if (travel <= 0) return 0;
-  return Math.min(1, Math.max(0, -hero.getBoundingClientRect().top / travel));
+  if (heroTravel <= 0) return 0;
+  return Math.min(1, Math.max(0, -hero.getBoundingClientRect().top / heroTravel));
 }
 
 function paintHero() {
@@ -36,7 +38,7 @@ function requestHero() {
 }
 
 addEventListener("scroll", requestHero, { passive: true });
-addEventListener("resize", requestHero);
+addEventListener("resize", () => { measureHero(); requestHero(); });
 reduce.addEventListener("change", requestHero);
 document.addEventListener("focusin", event => event.target.closest(".lux-reveal")?.classList.add("is-in"));
 
@@ -52,17 +54,18 @@ function prepareReveal(root) {
   nodes.forEach(node => revealer.observe(node));
 }
 
-function swap(node, text) {
-  if (node.textContent === text) return;
-  node.textContent = text;
-  node.classList.remove("is-swap");
-  void node.offsetWidth;
-  node.classList.add("is-swap");
-}
-
 function showLevel(rows, input, inputs) {
-  rows.forEach(row => swap(row.querySelector("[data-member-price]"), JSON.parse(row.dataset.memberPrices)[input.value]));
+  const changed = [];
+  rows.forEach(row => {
+    const node = row.querySelector("[data-member-price]");
+    const text = JSON.parse(row.dataset.memberPrices)[input.value];
+    if (node.textContent === text) return;
+    node.textContent = text;
+    node.classList.remove("is-swap");
+    changed.push(node);
+  });
   input.closest(".lux-seg")?.style.setProperty("--seg-i", String(inputs.indexOf(input)));
+  if (changed.length) requestAnimationFrame(() => changed.forEach(node => node.classList.add("is-swap")));
 }
 
 function prepareLevels(root) {
@@ -86,15 +89,18 @@ function keepRowsVisible(root) {
 }
 
 export function prepareHome() {
-  prepareThemis();
   const root = document.querySelector(".lux-home");
   hero = root?.querySelector(".lux-hero") || null;
+  heroStage = hero?.querySelector(".lux-hero__stage") || null;
   readers = hero ? [...hero.querySelectorAll(PROGRESS_READERS)] : [];
   painted = "";
-  if (hero) farFrom = parseFloat(getComputedStyle(hero).getPropertyValue("--far")) || farFrom;
+  if (hero) {
+    measureHero();
+    farFrom = parseFloat(getComputedStyle(hero).getPropertyValue("--far")) || farFrom;
+  }
   if (!root || root.dataset.homeReady) { requestHero(); return; }
   root.dataset.homeReady = "true";
-  hidePastStarts(root);
+  if (root.querySelector("[data-program-start]")) void import("./catalog.js").then(mod => mod.hidePastStarts(root));
   prepareReveal(root);
   prepareLevels(root);
   keepRowsVisible(root);
