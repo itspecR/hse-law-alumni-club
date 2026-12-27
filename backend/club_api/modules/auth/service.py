@@ -19,6 +19,7 @@ from club_api.modules.auth.codes import (
     RESET_PURPOSE,
     accept_code,
     issue_code,
+    verify_code,
 )
 from club_api.modules.auth.passwords import hash_password, verify_password
 from club_api.modules.members.mailing import mailing_consent
@@ -252,7 +253,11 @@ class AuthService:
     def admin_payload(self, request):
         token = self.bearer(request)
         payload = self.decode(token, admin=True) if token else None
-        return payload if payload and payload.get("scope") == "admin" else None
+        return (
+            payload
+            if payload and payload.get("scope") == "admin" and isinstance(payload.get("jti"), str) and payload["jti"]
+            else None
+        )
 
     async def admin_session(self, payload):
         if payload.get("jti"):
@@ -337,6 +342,14 @@ class AuthService:
             return "confirmed"
 
     async def reset(self, user_id, password, code):
+        async with self.database.transaction() as connection:
+            user = await find_user(connection, id=user_id, lock=True)
+            if not recoverable_alumni(user):
+                return "invalid"
+            if not await verify_code(
+                connection, self.settings.secret("AUTH_SECRET"), user_id, RESET_PURPOSE, code, datetime.now(UTC)
+            ):
+                return "invalid"
         hashed = await hash_password(password)
         async with self.database.transaction() as connection:
             user = await find_user(connection, id=user_id, lock=True)

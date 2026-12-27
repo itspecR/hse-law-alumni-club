@@ -37,6 +37,28 @@ function store(key, value) {
   catch { warn("Хранилище браузера недоступно. Проверьте настройки приватности."); return false; }
 }
 
+function sessionGet(key) {
+  try { return sessionStorage.getItem(key); } catch { return null; }
+}
+
+function sessionSet(key, value) {
+  try { sessionStorage.setItem(key, value); } catch {}
+}
+
+function sessionRemove(key) {
+  try { sessionStorage.removeItem(key); } catch {}
+}
+
+function clearSensitiveStorage() {
+  for (const key of ["club-auth-email", "club-support-access", "club-support-pending"]) sessionRemove(key);
+  try {
+    for (let index = localStorage.length - 1; index >= 0; index -= 1) {
+      const key = localStorage.key(index);
+      if (key && (key.startsWith("club_checkout:") || key.startsWith("club_application:") || key.startsWith("pod-pos-"))) localStorage.removeItem(key);
+    }
+  } catch {}
+}
+
 const authEmailKey = "club-auth-email";
 const officeWarningsKey = "club-office-warnings";
 
@@ -549,9 +571,9 @@ async function perform(target, body) {
       body = { ...body, captcha: await solveCaptcha() };
     }
     if (target.hasAttribute("data-support-create")) {
-      const saved = sessionStorage.getItem("club-support-pending");
-      const pending = saved ? JSON.parse(saved) : { id: crypto.randomUUID(), key: [...crypto.getRandomValues(new Uint8Array(32))].map(value => value.toString(16).padStart(2, "0")).join("") };
-      sessionStorage.setItem("club-support-pending", JSON.stringify(pending));
+      const saved = jsonOrNull(sessionGet("club-support-pending"));
+      const pending = saved?.id && saved?.key ? saved : { id: crypto.randomUUID(), key: [...crypto.getRandomValues(new Uint8Array(32))].map(value => value.toString(16).padStart(2, "0")).join("") };
+      sessionSet("club-support-pending", JSON.stringify(pending));
       body = { ...body, ...pending };
     }
     if (body && path.startsWith("/admin/support/") && !body.message?.trim()) delete body.message;
@@ -581,10 +603,12 @@ async function perform(target, body) {
       location.href = url(target.dataset.continue + location.search);
     } else if (target.hasAttribute("data-delete-profile")) {
       store(memberKey, null);
+      store("club_cart", null);
+      clearSensitiveStorage();
       location.href = url("/");
     } else if (target.hasAttribute("data-support-create")) {
-      sessionStorage.setItem("club-support-access", JSON.stringify({ id: result.id, key: body.key }));
-      sessionStorage.removeItem("club-support-pending");
+      sessionSet("club-support-access", JSON.stringify({ id: result.id, key: body.key }));
+      sessionRemove("club-support-pending");
       const receipt = element("div", undefined, { role: "status", class: "site-panel" });
       const access = "Номер: " + result.id + "\nКод: " + body.key;
       const copy = element("button", "Скопировать номер и код", { type: "button", class: "lux-btn lux-btn--ghost lux-btn--sm", "data-action": "copy", "data-value": access });
@@ -852,7 +876,7 @@ async function supportThread(access) {
   const remove = element("button", "Удалить обращение", { class: "site-danger" });
   remove.addEventListener("click", async () => {
     if (!(await confirmAction("Удалить переписку по этому обращению? Восстановить ее нельзя.", "Удалить", true))) return;
-    try { await request("/support/" + access.id, "DELETE", undefined, { "x-support-key": access.key }); section.replaceChildren(element("p", "Обращение удалено.")); sessionStorage.removeItem("club-support-access"); }
+    try { await request("/support/" + access.id, "DELETE", undefined, { "x-support-key": access.key }); section.replaceChildren(element("p", "Обращение удалено.")); sessionRemove("club-support-access"); }
     catch (error) { warn(error.message); }
   });
   section.append(remove);
@@ -922,7 +946,10 @@ document.addEventListener("click", async event => {
       let failure;
       try { if (action === "logout-office" && token(true)) await request("/auth/admin-logout", "POST", {}); }
       catch (error) { failure = error; }
-      finally { store(action === "logout-office" ? officeKey : memberKey, null); }
+      finally {
+        store(action === "logout-office" ? officeKey : memberKey, null);
+        clearSensitiveStorage();
+      }
       if (action === "logout") store("club_cart", null);
       await refresh();
       if (failure) throw failure;
@@ -970,7 +997,7 @@ document.addEventListener("click", async event => {
     } else if (action === "copy" || action === "copy-invite") {
       await copyText(action === "copy" ? target.dataset.value : location.origin + url("join?ref=" + encodeURIComponent(target.dataset.code)), target);
     } else if (action === "media-preview") {
-      const response = await fetch(url("api/admin/media/" + target.dataset.fileId + "/content"), { headers: { authorization: `Bearer ${token(true)}` } });
+      const response = await fetch(url("api/admin/media/" + encodeURIComponent(target.dataset.fileId || "") + "/content"), { headers: { authorization: `Bearer ${token(true)}` } });
       if (!response.ok) throw new Error("Не удалось открыть файл. Проверьте доступ и повторите.");
       const blob = URL.createObjectURL(await response.blob());
       const content = document.querySelector("#dialog-content");
@@ -986,10 +1013,11 @@ document.addEventListener("click", async event => {
       audio.currentTime = Math.max(0, Math.min(audio.duration || 0, audio.currentTime + (action === "audio-back" ? -15 : 15)));
     } else if (action === "video") {
       const href = safeLink(target.dataset.video);
-      if (!href || new URL(href).hostname !== "rutube.ru") throw new Error("Видео недоступно. Попробуйте обновить страницу позже.");
-      target.replaceWith(element("iframe", undefined, { src: href, title: "Видео подкаста", allow: "fullscreen", allowfullscreen: "", loading: "lazy", class: "site-video" }));
+      const parsed = href ? new URL(href) : null;
+      if (!parsed || parsed.protocol !== "https:" || (parsed.hostname !== "rutube.ru" && parsed.hostname !== "www.rutube.ru")) throw new Error("Видео недоступно. Попробуйте обновить страницу позже.");
+      target.replaceWith(element("iframe", undefined, { src: parsed.href, title: "Видео подкаста", allow: "fullscreen", allowfullscreen: "", loading: "lazy", class: "site-video" }));
     } else if (action === "leave-mini") {
-      sessionStorage.removeItem("club_telegram_preview"); sessionStorage.removeItem("club_pwa"); location.href = url("");
+      sessionRemove("club_telegram_preview"); sessionRemove("club_pwa"); location.href = url("");
     } else if (action === "telegram-login") {
       const initData = window.Telegram?.WebApp?.initData;
       if (!initData) throw new Error("Откройте мини-приложение клуба в Telegram или войдите по почте.");
@@ -1105,7 +1133,10 @@ for (const join of document.querySelectorAll(".club-header__join")) {
   join.addEventListener("mouseleave", restoreLoginHint);
 }
 document.addEventListener("club-reading-refresh", renderReading);
-window.addEventListener("storage", event => { if (event.key === readingKey) renderReading(); });
+window.addEventListener("storage", event => {
+  if (event.key === readingKey) renderReading();
+  else if (event.key === memberKey || event.key === officeKey) void refresh();
+});
 window.addEventListener("beforeinstallprompt", event => event.preventDefault());
 
 try {

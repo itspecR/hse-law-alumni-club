@@ -30,13 +30,21 @@ IDEMPOTENCY_KEY_LENGTH = 36
 class OrderBody(Body):
     contact_fio: PersonName
     contact_phone: str = Field(min_length=5, max_length=40)
-    contact_email: str = Field(max_length=200)
+    contact_email: str = Field(max_length=128)
     fulfillment: Literal["pickup", "delivery"]
     address: str | None = Field(default=None, max_length=500)
     comment: str | None = Field(default=None, max_length=2000)
     consent_pdn: Literal[True]
     website: str = Field(default="", max_length=0)
     captcha: CaptchaBody | None = None
+
+    @field_validator("contact_phone")
+    @classmethod
+    def valid_phone(cls, value):
+        cleaned = value.strip()
+        if len(cleaned) < 5:
+            raise ValueError("Некорректный телефон")
+        return cleaned
 
     @field_validator("contact_email")
     @classmethod

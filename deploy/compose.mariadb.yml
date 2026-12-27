@@ -20,7 +20,11 @@ services:
       - 127.0.0.1:${CLUB_MAIL_PORT:-8025}:8025
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=16m"]
     mem_limit: 128m
+    pids_limit: 64
 
   operator:
     logging: *logging
@@ -37,7 +41,9 @@ services:
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     read_only: true
-    tmpfs: [/tmp]
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=64m"]
+    mem_limit: 256m
+    pids_limit: 64
 
   api:
     logging: *logging
@@ -58,8 +64,9 @@ services:
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     read_only: true
-    tmpfs: [/tmp]
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=192m"]
     mem_limit: 512m
+    pids_limit: 128
     stop_grace_period: 30s
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/ready', timeout=3)"]
@@ -82,8 +89,10 @@ services:
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     read_only: true
-    tmpfs: [/tmp]
-    mem_limit: 256m
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=32m"]
+    mem_limit: 384m
+    pids_limit: 128
+    stop_grace_period: 30s
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1/health', timeout=3)"]
       <<: *health-timing
@@ -112,8 +121,9 @@ services:
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     read_only: true
-    tmpfs: [/tmp]
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=16m"]
     mem_limit: 128m
+    pids_limit: 64
     healthcheck:
       test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/health]
       <<: *health-timing

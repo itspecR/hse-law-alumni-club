@@ -40,7 +40,7 @@
 <script type="module" src="{{ base }}assets/site.js?v={{ asset_version }}">
 </script>
 </head>
-<body data-base="{{ base }}" data-offline-reading="{{ 'true' if offline_reading else 'false' }}">
+<body data-base="{{ base }}" data-offline-reading="{{ 'true' if offline_reading else 'false' }}" data-mini-enabled="{{ 'true' if mini_enabled else 'false' }}">
 <a href="#main" class="skip">К содержанию страницы</a>
 {% if not path.startswith('/admin') %}
 <div class="club-cookie-banner" id="cookie-banner" role="dialog" aria-label="Согласие на использование cookies" hidden>
@@ -116,6 +116,7 @@
 <a href="/saved"{% if path.startswith('/saved') %} aria-current="page"{% endif %}>Сохраненное</a>
 <a href="/cart"{% if path.startswith('/cart') %} aria-current="page"{% endif %}>Корзина</a>
 <button data-action="vision">Версия для слабовидящих</button>
+<button data-action="cookies">Настройки cookies</button>
 <a href="/admin" data-office-only hidden>Панель управления</a>
 {% if registration_open %}<a href="/join" data-member-link>Вступить в клуб</a>
 <a href="/lk" data-guest-only>Войти</a>{% else %}<a href="/lk" class="club-menu__login" data-member-link>Войти</a>{% endif %}

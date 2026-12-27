@@ -13,6 +13,7 @@ HTML = "text/html"
 JSON = "application/json"
 IMAGE = "image/*"
 HTTPS_PORT = 443
+FETCH_DEADLINE_SECONDS = 30
 
 
 class Pacer:
@@ -48,8 +49,9 @@ async def get_json(state, url, *, allowed_hosts, max_bytes, port=HTTPS_PORT, cli
 
 async def get_bytes(state, url, *, allowed_hosts, max_bytes, accept, port=HTTPS_PORT, client=None):
     try:
-        return await fetch(client or state.client, url, (allowed_hosts, port), max_bytes, accept)
-    except httpx.HTTPError:
+        async with asyncio.timeout(FETCH_DEADLINE_SECONDS):
+            return await fetch(client or state.client, url, (allowed_hosts, port), max_bytes, accept)
+    except httpx.HTTPError, TimeoutError, ValueError:
         raise ApiError(502, UNAVAILABLE) from None
 
 
@@ -71,8 +73,8 @@ async def fetch(client, url, origin, max_bytes, accept):
             if response.is_redirect and response.headers.get("location"):
                 url = urljoin(url, response.headers["location"])
                 continue
-            kind = response.headers.get("content-type", "")
-            if not response.is_success or not kind.startswith(accept.removesuffix("*")):
+            kind = response.headers.get("content-type", "").lower()
+            if not response.is_success or not kind.startswith(accept.removesuffix("*").lower()):
                 raise ApiError(502, UNAVAILABLE)
             length = response.headers.get("content-length")
             if length and (not length.isascii() or not length.isdigit() or len(length) > 12 or int(length) > max_bytes):

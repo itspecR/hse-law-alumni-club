@@ -245,15 +245,15 @@ async def subscribe(request: HttpRequest):
 
 
 class PodcastBody(Body):
-    title: str = Field(min_length=3)
+    title: str = Field(min_length=3, max_length=255)
     slug: ReadableAddress = None
-    description: str | None = None
-    cover: str | None = Field(default=None, max_length=500)
-    audio_url: str | None = Field(default=None, max_length=500)
-    video_url: str | None = Field(default=None, max_length=500)
-    duration: str | None = None
+    description: str | None = Field(default=None, max_length=50000)
+    cover: str | None = Field(default=None, max_length=255)
+    audio_url: str | None = Field(default=None, max_length=255)
+    video_url: str | None = Field(default=None, max_length=255)
+    duration: str | None = Field(default=None, max_length=64)
     is_free: bool = False
-    sort: int = None
+    sort: int | None = Field(default=None, ge=-2147483648, le=2147483647)
     status: Literal["draft", "published"] = "published"
 
     @field_validator("cover", "audio_url", "video_url")

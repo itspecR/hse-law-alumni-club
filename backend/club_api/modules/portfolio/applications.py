@@ -62,13 +62,21 @@ class QuoteBody(Body):
 class ApplicationBody(QuoteBody):
     contact_fio: PersonName
     contact_phone: str = Field(min_length=5, max_length=40)
-    contact_email: str = Field(max_length=200)
+    contact_email: str = Field(max_length=128)
     organization: str | None = Field(default=None, max_length=300)
     comment: str | None = Field(default=None, max_length=2000)
     consent_pdn: Literal[True]
     consent_terms: Literal[True]
     captcha: CaptchaBody | None = None
     website: str = Field(default="", max_length=0)
+
+    @field_validator("contact_phone")
+    @classmethod
+    def valid_phone(cls, value):
+        cleaned = value.strip()
+        if len(cleaned) < 5:
+            raise ValueError("Некорректный телефон")
+        return cleaned
 
     @field_validator("contact_email")
     @classmethod

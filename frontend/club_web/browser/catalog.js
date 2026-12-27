@@ -2,6 +2,13 @@ const MAX_PROGRAMS = 3;
 let restoreCatalog = null;
 window.addEventListener("popstate", () => restoreCatalog?.());
 
+function safeExternal(value) {
+  try {
+    const parsed = new URL(String(value || ""), location.origin);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : "";
+  } catch { return ""; }
+}
+
 function node(tag, text, attributes = {}) {
   const result = document.createElement(tag);
   if (text !== undefined) result.textContent = text;
@@ -70,7 +77,8 @@ export function prepareCatalog(url, notice) {
     head.append(node("th", "Параметр", { scope: "col" }));
     for (const program of rows) {
       const cell = node("th", undefined, { scope: "col" });
-      cell.append(node("a", program.title, { href: program.source_url, target: "_blank", rel: "noopener noreferrer" }));
+      const href = safeExternal(program.source_url);
+      cell.append(href ? node("a", program.title, { href, target: "_blank", rel: "noopener noreferrer" }) : node("span", program.title));
       head.append(cell);
     }
     dialog.querySelector("thead").replaceChildren(head);

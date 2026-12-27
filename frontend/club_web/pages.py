@@ -815,7 +815,7 @@ PAGE_ROUTES = (
     (lambda page: page.path in ("/dpo", "/merch"), catalog_page),
     (lambda page: page.path == "/portfolio", portfolio_list_page),
     (lambda page: page.path.startswith("/portfolio/"), portfolio_item_page),
-    (lambda page: page.path.startswith("/dpo/"), dpo_item_page),
+    (lambda page: page.path.startswith("/dpo/") and page.path.count("/") == 2, dpo_item_page),
     (lambda page: page.path.startswith(PAY_PREFIX) and page.template == "pay.html", payment_page),
     (lambda page: page.path.startswith("/news/"), news_item_page),
     (lambda page: page.path.startswith("/merch/"), merch_item_page),
@@ -849,6 +849,7 @@ async def context(api, path, params, authorized=False):
         "changes_enabled": features.CHANGES_ENABLED,
         "push_enabled": features.PUSH_ENABLED,
         "dpo_enabled": features.DPO_ENABLED,
+        "mini_enabled": features.MINI_APP_ENABLED,
         "tabs": mobile_tabs(path),
         "live": live_view(path),
         "office_nav": OFFICE_NAV,
@@ -888,7 +889,14 @@ async def context(api, path, params, authorized=False):
     if not path.startswith("/admin"):
         data["registration_open"] = await registration_open(api)
     page = Page(api, path, params, authorized, template, data)
-    handler = next((handler for matches, handler in PAGE_ROUTES if matches(page)), None)
+    routes = (
+        tuple(
+            pair for pair in PAGE_ROUTES if pair[1] in (closed_page, legal_file_page, cabinet_redirect, dpo_item_page)
+        )
+        if template == "not-found.html"
+        else PAGE_ROUTES
+    )
+    handler = next((handler for matches, handler in routes if matches(page)), None)
     if handler:
         await handler(page)
     return data

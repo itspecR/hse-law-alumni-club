@@ -2,7 +2,7 @@ import re
 from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
-from club_web.formatting import FORMAT_LABELS, MONTHS, PRICE_PENDING, enrollment_open, program_start, rub
+from club_web.formatting import FORMAT_LABELS, MONTHS, PRICE_PENDING, enrollment_open, program_start, rub, safe_url
 from club_web.formatting import date as date_label
 
 UPCOMING_LIMIT = 6
@@ -89,7 +89,13 @@ def prepare_catalog(items, params, today=None):
         "items": selected,
         "filters": {field: sorted({str(item.get(field) or "") for item in programs} - {""}) for field in fields},
         "upcoming": upcoming,
-        "program_data": [{key: item.get(key) or "" for key in public_fields} for item in programs],
+        "program_data": [
+            {
+                key: safe_url(item.get(key) or "") if key == "source_url" else (item.get(key) or "")
+                for key in public_fields
+            }
+            for item in programs
+        ],
     }
 
 

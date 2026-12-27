@@ -5,6 +5,8 @@ from django.conf import settings
 from django.core.handlers.asgi import ASGIHandler
 from django.http import JsonResponse
 
+from club_web.views import BODY_LIMITS, DEFAULT_BODY_LIMIT
+
 
 class BodyTooLarge(Exception):
     pass
@@ -35,13 +37,8 @@ class Application:
             return await self.serve_lifespan(receive, send)
         scope = {**scope, "club.services": self.state}
         path = scope["path"]
-        maximum = (
-            129 * 1024 * 1024
-            if path == "/api/admin/media"
-            else 4 * 1024 * 1024
-            if path == "/api/me/avatar"
-            else 256 * 1024
-        )
+        api_path = path.removeprefix("/api/") if path.startswith("/api/") else ""
+        maximum = BODY_LIMITS.get(api_path, DEFAULT_BODY_LIMIT)
         size = 0
 
         async def bounded_receive():

@@ -24,7 +24,7 @@ ROUTE_LIMITS = {"/admin/system-health": 12, ("POST", "/admin/push/broadcast"): 5
 class BroadcastBody(Body):
     title: str = Field(min_length=3, max_length=80)
     body: str = Field(min_length=3, max_length=200)
-    url: str = Field(default="/", max_length=200, pattern="^/[a-zA-Z0-9/-]*$")
+    url: str = Field(default="/", max_length=200, pattern="^/(?:[a-zA-Z0-9-][a-zA-Z0-9/-]*)?$")
 
 
 @api_view(permission=require_admin)

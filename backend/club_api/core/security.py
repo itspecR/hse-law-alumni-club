@@ -41,10 +41,8 @@ def client_ip(request):
     peer = request.META.get("REMOTE_ADDR", "")
     if trust_proxy(peer):
         forwarded = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
-        try:
-            return str(ipaddress.ip_address(forwarded))
-        except ValueError:
-            pass
+        if resolved := ip_value(forwarded):
+            return str(resolved)
     return peer
 
 
@@ -59,17 +57,25 @@ def constant_equal(supplied, expected):
     )
 
 
+def trim_map(entries, maximum):
+    while len(entries) >= maximum:
+        entries.pop(next(iter(entries)), None)
+
+
 class LoginAttempts:
     WINDOW_SECONDS = 15 * 60
     ACCOUNT_LIMIT, ACCOUNT_LOCK_SECONDS = 10, 15 * 60
     ADDRESS_LIMIT, ADDRESS_LOCK_SECONDS = 30, 30 * 60
     GUARD_LIMIT, GUARD_WINDOW_SECONDS, GUARD_SECONDS = 20, 60 * 60, 60 * 60
+    CLEANUP_INTERVAL_SECONDS = 60
+    MAX_ENTRIES = 50_000
 
     def __init__(self, clock=time.monotonic):
         self.clock = clock
         self.account = {}
         self.ip = {}
         self.email = {}
+        self.last_cleanup = clock()
 
     def locks(self, email, ip):
         return (
@@ -91,10 +97,12 @@ class LoginAttempts:
             for key, (_, first, until) in list(entries.items()):
                 if until < now and now - first > window:
                     del entries[key]
+        self.last_cleanup = now
 
     def locked(self, email, ip):
-        self.cleanup()
         now = self.clock()
+        if now - self.last_cleanup >= self.CLEANUP_INTERVAL_SECONDS:
+            self.cleanup()
         return any(entries.get(key, (0, 0, 0))[2] > now for entries, key, *_ in self.locks(email, ip))
 
     def guarded(self, email):
@@ -102,7 +110,11 @@ class LoginAttempts:
 
     def fail(self, email, ip):
         now = self.clock()
+        if now - self.last_cleanup >= self.CLEANUP_INTERVAL_SECONDS:
+            self.cleanup()
         for entries, key, maximum, duration, window in self.counters(email, ip):
+            if key not in entries and len(entries) >= self.MAX_ENTRIES:
+                trim_map(entries, self.MAX_ENTRIES)
             fails, first, until = entries.get(key, (0, now, 0))
             if now - first > window:
                 fails, first = 0, now
@@ -114,6 +126,8 @@ class LoginAttempts:
 
 
 class RateLimits:
+    MAX_ENTRIES = 50_000
+
     def __init__(self, clock=time.monotonic):
         self.clock = clock
         self.entries = defaultdict(deque)
@@ -126,12 +140,12 @@ class RateLimits:
                 if not attempts or now - attempts[-1] >= 600:
                     del self.entries[item]
             self.last_cleanup = now
+        if key not in self.entries and len(self.entries) >= self.MAX_ENTRIES:
+            trim_map(self.entries, self.MAX_ENTRIES)
         attempts = self.entries[key]
         while attempts and attempts[0] <= now - window:
             attempts.popleft()
         allowed = len(attempts) < maximum
-        if len(attempts) < maximum:
+        if allowed:
             attempts.append(now)
-        elif attempts:
-            attempts[-1] = now
         return allowed

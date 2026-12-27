@@ -1,4 +1,5 @@
 import logging
+import re
 from email.message import EmailMessage
 from email.utils import formataddr, parseaddr
 from urllib.parse import urlsplit
@@ -11,10 +12,22 @@ from club_api.domain import rubles
 logger = logging.getLogger("club.mail")
 EMAIL_CONFIRMATION_KIND = "email_confirmation"
 CLUB_NAME = "Клуб выпускников факультета права НИУ ВШЭ"
+SINGLE_EMAIL = re.compile(
+    r"(?!\.)(?!.*\.\.)[A-Za-z0-9_'+.\-]*[A-Za-z0-9_+\-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}"
+)
+
+
+def valid_recipient(value):
+    cleaned = (value or "").strip()
+    return bool(cleaned and len(cleaned) <= 128 and SINGLE_EMAIL.fullmatch(cleaned))
+
+
+def safe_header_text(value):
+    return " ".join(str(value or "").splitlines()).strip()
 
 
 def club_subject(text):
-    return f"{text} - {CLUB_NAME}"
+    return f"{safe_header_text(text)} - {CLUB_NAME}"
 
 
 def mail_user_lock(user_id):
@@ -55,10 +68,13 @@ class Notifications:
         return formataddr((name or CLUB_NAME, address))
 
     def letter(self, to, subject, text):
+        recipient = (to or "").strip()
+        if not valid_recipient(recipient):
+            raise ValueError("Некорректный адрес получателя")
         message = EmailMessage()
         message["From"] = self.sender()
-        message["To"] = to
-        message["Subject"] = subject
+        message["To"] = recipient
+        message["Subject"] = safe_header_text(subject)
         if self.settings.MAIL_REPLY_TO:
             message["Reply-To"] = self.settings.MAIL_REPLY_TO
         message.set_content(text)

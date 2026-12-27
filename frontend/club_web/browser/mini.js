@@ -44,6 +44,10 @@ export function prepareMini(path, url) {
   if (document.documentElement.classList.contains("pwa-shell")) {
     document.querySelectorAll("[data-mini-preview]").forEach(node => { node.textContent = "Мобильный просмотр"; });
   }
+  if (document.body?.dataset.miniEnabled !== "true") {
+    try { sessionStorage.removeItem("club_telegram_preview"); } catch {}
+    return;
+  }
   if (!preview && !window.Telegram?.WebApp?.initData) return;
   document.documentElement.classList.add("telegram-mini");
   const club = document.querySelector(".mobile-tabs a");
