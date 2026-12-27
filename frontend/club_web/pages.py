@@ -534,7 +534,7 @@ async def merch_item_page(page):
     elif "products" in data["load_errors"]:
         data.update(template="unavailable.html", title="Не удалось загрузить страницу", status=503)
     else:
-        data.update(template="not-found.html", status=404)
+        data.update(template="not-found.html", title="Страница не найдена", status=404)
 
 
 async def search_page(page):
@@ -602,7 +602,7 @@ async def events_page(page):
     if event_id and data["load_errors"].get("items", 0) >= SERVER_ERROR:
         data.update(template="unavailable.html", title="Не удалось загрузить страницу", status=503)
     elif event_id and not data["item"]:
-        data.update(template="not-found.html", status=404)
+        data.update(template="not-found.html", title="Страница не найдена", status=404)
     elif path != "/events":
         data["moved"] = moved(path, data["item"])
 
@@ -619,7 +619,7 @@ async def podcasts_page(page):
         elif "podcasts" in data["load_errors"]:
             data.update(template="unavailable.html", title="Не удалось загрузить страницу", status=503)
         else:
-            data.update(template="not-found.html", status=404)
+            data.update(template="not-found.html", title="Страница не найдена", status=404)
 
 
 async def closed_page(page):
@@ -651,7 +651,7 @@ async def changes_page(page):
     if data["item"]:
         data["title"] = data["item"]["title"]
     if path != "/changes" and not data["item"]:
-        data.update(template="not-found.html", status=404)
+        data.update(template="not-found.html", title="Страница не найдена", status=404)
     data["items"] = select_changes(snapshot["items"], {"view": "digest", **params})
     data["total"] = len(data["items"])
     page = pagination_page(params.get("page", "1"))
@@ -666,7 +666,7 @@ async def changes_page(page):
     data["changes_suffix"] = suffix
     data["changes_back"] = "/changes" + suffix
     data["previous_page"] = "/changes?" + urlencode({**retained, "page": page - 1}) if page > 1 else ""
-    data["next_page"] = "/changes?" + urlencode({**params, "page": page + 1}) if data["total"] > page * 20 else ""
+    data["next_page"] = "/changes?" + urlencode({**retained, "page": page + 1}) if data["total"] > page * 20 else ""
     data["filters"] = {
         key: sorted({item.get(key) or "" for item in snapshot["items"]} - {""}) for key in ("kind", "topic")
     }
@@ -761,10 +761,11 @@ def office_pagination(data, params, section):
     current = pagination_page(params.get("page", "1"))
     limit = (records.get("limit") or records.get("page_size") or 30) if isinstance(records, dict) else 30
     total = records.get("total", 0) if isinstance(records, dict) else 0
+    retained = {key: params[key] for key in OFFICE_QUERY_KEYS if key in params}
     data["office_records_total"] = total
-    data["office_previous"] = "?" + urlencode({**params, "page": current - 1}) if current > 1 else ""
+    data["office_previous"] = "?" + urlencode({**retained, "page": current - 1}) if current > 1 else ""
     data["office_next"] = (
-        "?" + urlencode({**params, "page": current + 1})
+        "?" + urlencode({**retained, "page": current + 1})
         if total > current * limit or section == "support" and len(data["rows"]) == 30
         else ""
     )
@@ -773,12 +774,29 @@ def office_pagination(data, params, section):
 async def office_page(page):
     data, path = page.data, page.path
     section = path.removeprefix("/admin/") if path != "/admin" else "overview"
-    data["section"] = section
-    data["labels"] = {**LABELS, **SECTION_LABELS.get(section, {})}
-    data["office_template"] = "office/" + ("content" if section in FIELDS else section) + ".html"
-    data["office_copy"] = record_copy(section)
-    data["office_statuses"] = status_values(section)
-    data["office_filters"] = SECTION_FILTERS.get(section, ())
+    data.update(
+        section=section,
+        office_nav=OFFICE_NAV,
+        office_groups=GROUPS,
+        office_descriptions=DESCRIPTIONS,
+        office_fields=FIELDS,
+        office_choices=CHOICES,
+        office_single=SINGLE_CHOICES,
+        office_people=PEOPLE_CHOICES,
+        office_roles=ROLE_OPTIONS,
+        office_cohorts={},
+        office_defaults=CREATE_DEFAULTS,
+        office_read_only=READ_ONLY_SECTIONS,
+        office_row_editors=ROW_EDITORS,
+        office_options={},
+        office_names={},
+        metrics=METRICS,
+        labels={**LABELS, **SECTION_LABELS.get(section, {})},
+        office_template="office/" + ("content" if section in FIELDS else section) + ".html",
+        office_copy=record_copy(section),
+        office_statuses=status_values(section),
+        office_filters=SECTION_FILTERS.get(section, ()),
+    )
     if not page.authorized or page.template == "not-found.html":
         return
     await page.load("session", "/auth/admin-session", {})
@@ -906,22 +924,7 @@ async def context(api, path, params, authorized=False):
         "mini_enabled": features.MINI_APP_ENABLED,
         "tabs": mobile_tabs(path),
         "live": live_view(path),
-        "office_nav": OFFICE_NAV,
-        "office_groups": GROUPS,
-        "office_descriptions": DESCRIPTIONS,
-        "office_fields": FIELDS,
-        "office_choices": CHOICES,
-        "office_single": SINGLE_CHOICES,
-        "office_people": PEOPLE_CHOICES,
-        "office_roles": ROLE_OPTIONS,
-        "office_cohorts": {},
-        "office_defaults": CREATE_DEFAULTS,
-        "office_read_only": READ_ONLY_SECTIONS,
-        "office_row_editors": ROW_EDITORS,
-        "office_options": {},
-        "office_names": {},
         "labels": LABELS,
-        "metrics": METRICS,
         "errors": [],
         "load_errors": {},
         "session_unavailable": False,

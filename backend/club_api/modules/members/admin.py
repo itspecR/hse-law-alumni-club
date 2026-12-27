@@ -285,8 +285,6 @@ async def point_history(request: HttpRequest, id: str):
     await require_full_admin(request)
     store = request.services.store
     member = await store.one("alumni", guid(id))
-    if not member:
-        raise ApiError(404, "Выпускник не найден.")
     items = await store.read(
         "points_ledger",
         filters={"alumni_id": {"_eq": member["id"]}},

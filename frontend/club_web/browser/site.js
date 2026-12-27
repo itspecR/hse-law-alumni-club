@@ -1,14 +1,36 @@
+import { openCabinetSection, switchCabinetSection } from "./cabinet.js";
+import { confirmAction, confirmLabel, copyText } from "./dialogs.js";
 import { prepareDiscovery } from "./discovery.js";
-import { prepareMini } from "./mini.js";
-import { hideSkeleton, prepareSkeleton } from "./skeleton.js";
-import { focusHeading, focusMark, focusPageStart, restoreFocus } from "./focus.js";
+import {
+  KOPECKS,
+  element,
+  jsonOrNull,
+  lines,
+  notice,
+  rubles,
+  safeLink,
+  sessionGet,
+  sessionRemove,
+  sessionSet,
+  store,
+  stored,
+  warn,
+} from "./dom.js";
 import { clearInvalid, fieldMessage, invalidControl, markInvalid } from "./field-errors.js";
+import { focusMark, focusPageStart, restoreFocus } from "./focus.js";
 import { closeMenus, dismissLoginHint, restoreLoginHint, toggleMenu } from "./menus.js";
+import { prepareMini } from "./mini.js";
+import { handleReadingAction, readingKey, recordRecentReading, renderReading } from "./reading.js";
+import { hideSkeleton, prepareSkeleton } from "./skeleton.js";
 import { focusVision, renderVision } from "./vision.js";
 
 const utf8Encoder = new TextEncoder();
 let courseModule = null;
 let formatModule = null;
+let audioModule = null;
+let supportModule = null;
+let officeModule = null;
+let cachedFormat = null;
 
 function loadCourse() {
   return (courseModule ||= import("./course.js"));
@@ -18,41 +40,33 @@ function loadFormat() {
   return (formatModule ||= import("./format.js"));
 }
 
+function loadAudio() {
+  return (audioModule ||= import("./audio.js"));
+}
+
+function loadSupport() {
+  return (supportModule ||= import("./support.js"));
+}
+
+function loadOffice() {
+  return (officeModule ||= import("./office-actions.js"));
+}
 const base = document.body.dataset.base || "/";
 const memberKey = "club_token";
 const officeKey = "club_admin_token";
-const readingKey = "club-reading-v1";
-const KOPECKS = 100;
-const TOAST_MS = 6000;
+const authEmailKey = "club-auth-email";
 const notNotifiedText = "Заявка сохранена, но сотрудники клуба могли не получить оповещение. Если мы не свяжемся с вами, напишите в поддержку и укажите номер заявки.";
+const CONTACT_FIELDS = { contact_fio: me => me.alumni?.fio, contact_email: me => me.alumni?.contacts?.email, contact_phone: me => me.alumni?.contacts?.phone };
+const COOKIE_CHOICES = { all: "все cookies", "1": "все cookies", essential: "только необходимые", "0": "только необходимые" };
 
-function notNotifiedNote() {
-  return element("p", notNotifiedText, { class: "lux-warning" });
-}
 let pendingCart = 0;
 let pendingCheckout = false;
 let readingPageSaved = false;
-let removedReading = null;
+let dockWatch = null;
+let cookieOpener = null;
 
-function stored(key, fallback = null) {
-  try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
-}
-
-function store(key, value) {
-  try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); return true; }
-  catch { warn("Хранилище браузера недоступно. Проверьте настройки приватности."); return false; }
-}
-
-function sessionGet(key) {
-  try { return sessionStorage.getItem(key); } catch { return null; }
-}
-
-function sessionSet(key, value) {
-  try { sessionStorage.setItem(key, value); } catch {}
-}
-
-function sessionRemove(key) {
-  try { sessionStorage.removeItem(key); } catch {}
+function notNotifiedNote() {
+  return element("p", notNotifiedText, { class: "lux-warning" });
 }
 
 function clearSensitiveStorage() {
@@ -65,40 +79,14 @@ function clearSensitiveStorage() {
   } catch {}
 }
 
-const authEmailKey = "club-auth-email";
-const officeWarningsKey = "club-office-warnings";
-
-function rememberWarnings(warnings) {
-  try {
-    if (Array.isArray(warnings) && warnings.length) sessionStorage.setItem(officeWarningsKey, JSON.stringify(warnings));
-    else sessionStorage.removeItem(officeWarningsKey);
-  } catch {}
-}
-
-function showOfficeWarnings() {
-  let warnings = [];
-  try {
-    warnings = JSON.parse(sessionStorage.getItem(officeWarningsKey) || "[]");
-    sessionStorage.removeItem(officeWarningsKey);
-  } catch {}
-  if (!Array.isArray(warnings) || !warnings.length) return;
-  const text = warnings.join(" ");
-  const slot = document.querySelector("[data-style-warning]");
-  if (slot) { slot.textContent = text; slot.hidden = false; }
-  else warn(text);
-}
-
 function rememberEmail(value) {
-  try { sessionStorage.setItem(authEmailKey, value); } catch {}
+  sessionSet(authEmailKey, value);
 }
 
 function prefillEmail() {
-  let saved = "";
-  try { saved = sessionStorage.getItem(authEmailKey) || ""; } catch {}
+  const saved = sessionGet(authEmailKey) || "";
   document.querySelectorAll("input[data-auth-email]").forEach(input => { if (!input.value) input.value = saved; });
 }
-
-const CONTACT_FIELDS = { contact_fio: me => me.alumni?.fio, contact_email: me => me.alumni?.contacts?.email, contact_phone: me => me.alumni?.contacts?.phone };
 
 async function prefillContacts() {
   const forms = [...document.querySelectorAll("form[data-checkout], form[data-application]")];
@@ -141,35 +129,6 @@ function cartSession() {
   return key;
 }
 
-function notice(message, tone = "info") {
-  const status = document.querySelector("#toast");
-  const alarm = document.querySelector("#toast-error");
-  if (!status || !alarm) return;
-  clearTimeout(notice.timer);
-  status.hidden = alarm.hidden = true;
-  if (tone === "error") {
-    alarm.querySelector("[data-toast-text]").textContent = message;
-    alarm.hidden = false;
-    return;
-  }
-  status.textContent = message;
-  status.hidden = false;
-  notice.timer = setTimeout(() => { status.hidden = true; }, TOAST_MS);
-}
-
-function warn(message) {
-  notice(message, "error");
-}
-
-function safeLink(value, payment = false) {
-  try {
-    const parsed = new URL(value, location.origin);
-    if (!/^https?:$/.test(parsed.protocol) || parsed.username || parsed.password) return null;
-    if (payment && parsed.protocol !== "https:") return null;
-    return parsed.href;
-  } catch { return null; }
-}
-
 async function request(path, method = "GET", body, extra = {}) {
   if (!navigator.onLine && method !== "GET") throw new Error("Нет подключения к интернету. Подключитесь и повторите.");
   const headers = { accept: "application/json", ...extra };
@@ -196,111 +155,23 @@ async function request(path, method = "GET", body, extra = {}) {
   return data;
 }
 
-function element(tag, text, attributes = {}) {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
-  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
-  return node;
+function moduleValue(input, primary) {
+  if (input.hasAttribute("data-module-check")) return input.checked;
+  const text = input.value.trim();
+  if (input.hasAttribute("data-module-lines")) return lines(text);
+  if (input.hasAttribute("data-module-number")) return Number(text || 0);
+  return primary ? text : text || null;
 }
 
-async function copyText(text, trigger) {
-  try {
-    await navigator.clipboard.writeText(text);
-    notice("Скопировано.");
-  } catch {
-    const dialog = document.querySelector("#site-dialog");
-    const content = document.querySelector("#dialog-content");
-    const field = element("input", undefined, { type: "text", value: text, readonly: "", "aria-label": "Текст для копирования" });
-    content.replaceChildren(element("h2", "Копирование", { id: "dialog-title" }), element("p", "Браузер запретил автоматическое копирование. Скопируйте выделенный текст вручную."), field);
-    dialog.addEventListener("close", () => { content.replaceChildren(); trigger.focus(); }, { once: true });
-    dialog.showModal();
-    field.focus();
-    field.select();
-  }
+function moduleBody(row) {
+  const values = [...row.querySelectorAll("[data-module-field]")].map((input, index) => [input.dataset.moduleField, moduleValue(input, index === 0)]);
+  const [[, primary], ...rest] = values;
+  if (!primary && rest.some(([, value]) => Array.isArray(value) ? value.length : value)) throw new Error(row.closest("[data-modules]").dataset.modulesRequired);
+  return Object.fromEntries(values);
 }
 
-const CONFIRM_FALLBACK = "Подтвердить";
-
-function confirmLabel(target) {
-  if (target.dataset.confirmLabel) return target.dataset.confirmLabel;
-  const button = target.tagName === "FORM" ? target.querySelector("button[type='submit'],button:not([type])") : target;
-  return button?.textContent.trim() || CONFIRM_FALLBACK;
-}
-
-function confirmAction(question, label, danger) {
-  const dialog = document.querySelector("#site-dialog");
-  const content = document.querySelector("#dialog-content");
-  const [title, ...details] = question.split(/(?<=\?)\s+/);
-  const accept = element("button", label, { type: "button", class: danger ? "lux-btn lux-btn--danger" : "lux-btn", "data-confirm-accept": "" });
-  const cancel = element("button", "Отмена", { type: "button", class: "lux-btn lux-btn--ghost" });
-  const actions = element("div", undefined, { class: "site-actions dialog-confirm" });
-  actions.append(accept, cancel);
-  content.replaceChildren(element("h2", title, { id: "dialog-title" }), ...(details.length ? [element("p", details.join(" "))] : []), actions);
-  return new Promise(resolve => {
-    let accepted = false;
-    accept.addEventListener("click", () => { accepted = true; dialog.close(); });
-    cancel.addEventListener("click", () => dialog.close());
-    dialog.addEventListener("close", () => { content.replaceChildren(); resolve(accepted); }, { once: true });
-    dialog.showModal();
-    cancel.focus();
-  });
-}
-
-const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
-const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
-
-async function uploadPhoto(input) {
-  const file = input.files[0];
-  const field = input.closest("[data-image-field]");
-  if (!file) return;
-  try {
-    if (!PHOTO_TYPES.includes(file.type)) throw new Error("Подойдет фото в формате JPEG, PNG или WebP.");
-    if (file.size > PHOTO_MAX_BYTES) throw new Error("Фото больше 5 МБ. Уменьшите его и загрузите снова.");
-    const body = new FormData();
-    body.append("file", file);
-    const saved = await request("/admin/media", "POST", body);
-    const value = field.querySelector("[data-image-value]");
-    value.value = saved.id;
-    value.dispatchEvent(new Event("input", { bubbles: true }));
-    const preview = field.querySelector("[data-image-preview]");
-    if (preview.src?.startsWith("blob:")) URL.revokeObjectURL(preview.src);
-    preview.src = URL.createObjectURL(file);
-    preview.hidden = false;
-  } catch (error) {
-    input.value = "";
-    warn(error.message);
-  }
-}
-
-function personRow(box, id, name) {
-  const row = box.querySelector("template[data-person-row]").content.firstElementChild.cloneNode(true);
-  row.querySelector("input").value = id;
-  row.querySelector("[data-person-name]").textContent = name;
-  const role = row.querySelector("select");
-  role.name = "trainer_roles." + id;
-  role.setAttribute("aria-label", "Роль: " + name);
-  return row;
-}
-
-function clearNewPerson(box) {
-  box.querySelectorAll("[data-new-field]").forEach(field => { field.value = ""; });
-  box.querySelector("[data-image-upload]").value = "";
-  box.querySelector("[data-image-preview]").hidden = true;
-}
-
-async function addPerson(button) {
-  const box = button.closest("[data-new-person]");
-  const value = name => box.querySelector(`[data-new-field='${name}']`).value.trim();
-  if (value("fio").length < 3) throw new Error("Укажите ФИО, не короче 3 символов.");
-  const person = { fio: value("fio"), bio: value("bio") || null, photo: value("photo") || null, status: "published" };
-  const saved = await request("/admin/trainers", "POST", person);
-  const list = box.closest("fieldset").querySelector("[data-people]");
-  list.querySelector("[data-people-empty]")?.remove();
-  list.append(personRow(box, saved.id, person.fio));
-  list.dispatchEvent(new Event("input", { bubbles: true }));
-  clearNewPerson(box);
-  box.open = false;
-  notice("«" + person.fio + "» добавлен в список. Сохраните сбор, чтобы он появился на странице.");
+function filled(module) {
+  return Object.values(module)[0];
 }
 
 function formBody(form) {
@@ -341,29 +212,6 @@ function formBody(form) {
   if (body.variant_sku === "") body.variant_sku = null;
   if (form.hasAttribute("data-registration")) body.ref = new URLSearchParams(location.search).get("ref") || null;
   return body;
-}
-
-function lines(text) {
-  return text.split("\n").map(line => line.trim()).filter(Boolean);
-}
-
-function moduleValue(input, primary) {
-  if (input.hasAttribute("data-module-check")) return input.checked;
-  const text = input.value.trim();
-  if (input.hasAttribute("data-module-lines")) return lines(text);
-  if (input.hasAttribute("data-module-number")) return Number(text || 0);
-  return primary ? text : text || null;
-}
-
-function moduleBody(row) {
-  const values = [...row.querySelectorAll("[data-module-field]")].map((input, index) => [input.dataset.moduleField, moduleValue(input, index === 0)]);
-  const [[, primary], ...rest] = values;
-  if (!primary && rest.some(([, value]) => Array.isArray(value) ? value.length : value)) throw new Error(row.closest("[data-modules]").dataset.modulesRequired);
-  return Object.fromEntries(values);
-}
-
-function filled(module) {
-  return Object.values(module)[0];
 }
 
 function formError(form, message, field) {
@@ -434,30 +282,9 @@ function checkoutReceipt(result) {
   window.scrollTo(0, 0);
 }
 
-function rubles(value) {
-  return new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB", minimumFractionDigits: value % 100 ? 2 : 0 }).format(value / 100);
-}
-
 function estimateText(form, total) {
   return total ? "Предварительная сумма " + rubles(total) : form.querySelector("[data-quote]").dataset.pricePending;
 }
-
-function prepareOfficeFilters() {
-  for (const form of document.querySelectorAll(".site-office form.site-filters")) {
-    const selects = [...form.querySelectorAll("select")];
-    if (!selects.length || form.querySelector("[data-action='office-filters']")) continue;
-    const chosen = selects.filter(select => select.value).length;
-    const toggle = element("button", chosen ? "Фильтры · " + chosen : "Фильтры", { type: "button", class: "office-filter-toggle", "data-action": "office-filters", "aria-expanded": "false" });
-    form.prepend(toggle);
-  }
-}
-
-function toggleOfficeFilters(button) {
-  const open = button.closest("form").classList.toggle("is-open");
-  button.setAttribute("aria-expanded", String(open));
-}
-
-let dockWatch;
 
 function watchApplicationDock() {
   dockWatch?.disconnect();
@@ -484,10 +311,6 @@ function applicationReceipt(form, result) {
   form.replaceWith(receipt);
   markApplicationSent();
   receipt.focus();
-}
-
-function jsonOrNull(value) {
-  try { return JSON.parse(value); } catch { return null; }
 }
 
 async function sha256hex(text) {
@@ -533,6 +356,10 @@ function toggleApplicant(input) {
   const organization = input.value === "organization";
   group.hidden = !organization;
   group.querySelectorAll("input").forEach(field => { field.disabled = !organization; });
+}
+
+function unavailable(button) {
+  return button.disabled || button.getAttribute("aria-disabled") === "true";
 }
 
 async function perform(target, body) {
@@ -621,7 +448,7 @@ async function perform(target, body) {
       const copy = element("button", "Скопировать номер и код", { type: "button", class: "lux-btn lux-btn--ghost lux-btn--sm", "data-action": "copy", "data-value": access });
       receipt.append(element("p", "Обращение отправлено. Скопируйте номер и код доступа: без них переписку не открыть, мы их не восстанавливаем."), element("p", "Номер: " + result.id), element("p", "Код: " + body.key), copy);
       target.replaceWith(receipt);
-      await supportThread({ id: result.id, key: body.key });
+      await (await loadSupport()).supportThread({ id: result.id, key: body.key }, request);
     } else if (result.payment_url) {
       const payment = safeLink(result.payment_url, true);
       if (!payment) throw new Error("Не удалось получить ссылку на оплату. Обратитесь в поддержку.");
@@ -629,7 +456,7 @@ async function perform(target, body) {
       target.after(link);
       notice("Заявка " + result.number + " сохранена.");
     } else if (target.dataset.openRecord && result.id) {
-      rememberWarnings(result.warnings);
+      if (result.warnings?.length) (await loadOffice()).rememberWarnings(result.warnings);
       location.href = url(target.dataset.openRecord + encodeURIComponent(result.id));
     } else if (target.dataset.next) {
       location.href = url(target.dataset.next);
@@ -649,7 +476,7 @@ async function perform(target, body) {
         void updateCartCount();
         notice("Корзина обновлена.");
       } else {
-        rememberWarnings(result.warnings);
+        if (result.warnings?.length) (await loadOffice()).rememberWarnings(result.warnings);
         if (await refresh()) notice(cart ? "Корзина обновлена." : target.dataset.done || "Изменения сохранены.");
       }
     }
@@ -663,127 +490,8 @@ async function perform(target, body) {
   }
 }
 
-function unavailable(button) {
-  return button.disabled || button.getAttribute("aria-disabled") === "true";
-}
-
-function reading(strict = false) {
-  try {
-    const parsed = JSON.parse(stored(readingKey, '{"saved":[],"recent":[],"read":[]}'));
-    const prefixes = { change: "changes", program: "dpo", portfolio: "portfolio", podcast: "podcasts", event: "events", news: "news", merch: "merch" };
-    const clean = values => [...new Map((Array.isArray(values) ? values : []).filter(item => item && Object.hasOwn(prefixes, item.kind) && /^[\w-]{1,200}$/.test(item.id) && typeof item.title === "string" && item.title.trim() && item.title.length <= 1000 && item.path === "/" + prefixes[item.kind] + "/" + item.id && Number.isFinite(item.at) && item.at > 0).map(item => [item.path, item])).values()];
-    return { saved: clean(parsed.saved).slice(0, 200), recent: clean(parsed.recent).slice(0, 12), read: Array.isArray(parsed.read) ? parsed.read.filter(value => /^\/changes\/[\w-]{1,200}$/.test(value)).slice(0, 500) : [] };
-  } catch { if (strict) throw new Error("Сохраненные материалы повреждены. Очистите данные сайта в настройках браузера и обновите страницу."); return { saved: [], recent: [], read: [] }; }
-}
-
-function writeReading(data) {
-  store(readingKey, JSON.stringify(data));
-  renderReading();
-}
-
-function emptyState(title) {
-  const box = element("div", undefined, { class: "site-empty", role: "status" });
-  box.append(element("p", title, { class: "site-empty__title" }));
-  return box;
-}
-
-const READING_KINDS = { portfolio: "Дополнительное образование", program: "Программа ДПО", news: "Новость", change: "Изменение в праве", podcast: "Подкаст", event: "Событие", merch: "Мерч" };
-const savedDate = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Moscow" });
-
-function readingRow(item, removable) {
-  const row = element("div", undefined, { class: "site-reading-row" });
-  const meta = [READING_KINDS[item.kind], item.at ? (removable ? "сохранено " : "открыто ") + savedDate.format(item.at).replace(" г.", "") : ""].filter(Boolean).join(" · ");
-  const text = element("div", undefined, { class: "site-reading-row__text" });
-  if (meta) text.append(element("span", meta, { class: "site-reading-row__meta" }));
-  text.append(element("a", item.title, { href: url(item.path), class: "site-reading-item" }));
-  row.append(text);
-  if (removable) row.append(element("button", "Убрать", { class: "lux-link", "data-action": "remove-saved", "data-href": item.path, "aria-label": "Убрать «" + item.title + "»" }));
-  return row;
-}
-
-function renderReading() {
-  const data = reading();
-  document.querySelectorAll("[data-action='save']").forEach(button => {
-    const on = data.saved.some(item => item.path === button.dataset.href);
-    button.setAttribute("aria-pressed", String(on));
-    button.textContent = on ? "Сохранено" : "Сохранить";
-  });
-  document.querySelectorAll("[data-action='mark-read']").forEach(button => {
-    const on = data.read.includes(button.dataset.href);
-    button.setAttribute("aria-pressed", String(on));
-    button.textContent = on ? "Прочитано" : "Отметить прочитанным";
-  });
-  document.querySelectorAll("[data-reading-filters]").forEach(filters => { filters.hidden = !data.saved.length; });
-  document.querySelectorAll("[data-action='clear-reading']").forEach(button => { button.hidden = !data.recent.length; });
-  document.querySelectorAll("[data-reading-list]").forEach(list => {
-    list.replaceChildren();
-    const kind = document.querySelector("[data-reading-kind]")?.value;
-    const query = (document.querySelector("[data-reading-search]")?.value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
-    const items = list.dataset.readingList === "recent" ? data.recent.slice(0, 4) : data.saved.filter(item => (!kind || item.kind === kind) && item.title.toLocaleLowerCase("ru").replace(/ё/g, "е").includes(query));
-    if (!items.length) list.append(emptyState(list.dataset.readingList === "saved" ? (data.saved.length ? "По выбранным условиям ничего не найдено" : "Сохраненных материалов пока нет") : "История чтения пуста"));
-    for (const item of items) list.append(readingRow(item, list.dataset.readingList === "saved"));
-  });
-  document.querySelectorAll("[data-reading-path]").forEach(article => { article.hidden = !!document.querySelector("[data-unread-filter]")?.checked && data.read.includes(article.dataset.readingPath); });
-}
-
-function alignOfficeNavigation() {
-  const navigation = document.querySelector("#office-navigation");
-  const active = navigation?.querySelector("[aria-current]");
-  if (!active || !navigation.clientHeight) return;
-  const container = navigation.getBoundingClientRect();
-  const item = active.getBoundingClientRect();
-  if (item.bottom > container.bottom) navigation.scrollTop += item.bottom - container.bottom + 8;
-  if (item.top < container.top) navigation.scrollTop += item.top - container.top - 8;
-}
-
-const CABINET_SECTIONS = ["club-overview", "orders", "achievements", "community", "points"];
-let cabinetSectionOpened = false;
-
-function cabinetTabs() {
-  return currentPath() === "/lk" ? document.querySelector(".cabinet-tabs") : null;
-}
-
-function revealTab(link) {
-  const strip = link.parentElement;
-  const left = link.offsetLeft - strip.offsetLeft;
-  if (left < strip.scrollLeft || left + link.offsetWidth > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = left - (strip.clientWidth - link.offsetWidth) / 2;
-}
-
-function showCabinetSection(section) {
-  for (const link of cabinetTabs()?.querySelectorAll("a[href^='#']") || []) {
-    if (link.hash.slice(1) !== section) { link.removeAttribute("aria-current"); continue; }
-    link.setAttribute("aria-current", "true");
-    revealTab(link);
-  }
-  for (const panel of document.querySelectorAll(".cabinet-panel")) panel.hidden = panel.id !== section;
-}
-
-function openCabinetSection() {
-  const tabs = cabinetTabs();
-  if (!tabs) return;
-  document.querySelector(".cabinet-panels")?.classList.add("is-tabbed");
-  const requested = location.hash.slice(1) || new URLSearchParams(location.search).get("section");
-  const deepLink = CABINET_SECTIONS.includes(requested);
-  showCabinetSection(deepLink ? requested : CABINET_SECTIONS[0]);
-  if (cabinetSectionOpened || !deepLink) return;
-  tabs.scrollIntoView({ block: "start", behavior: "instant" });
-  cabinetSectionOpened = true;
-}
-
-function switchCabinetSection(event) {
-  const link = event.target.closest?.("a[href^='#']");
-  const tabs = cabinetTabs();
-  const section = link?.hash.slice(1);
-  if (!tabs || !CABINET_SECTIONS.includes(section)) return;
-  event.preventDefault();
-  history.replaceState(history.state, "", link.hash);
-  showCabinetSection(section);
-  if (link.closest(".cabinet-tabs")) return;
-  tabs.scrollIntoView({ block: "start", behavior: "instant" });
-  focusHeading(document.getElementById(section));
-}
-
 function setupPage() {
+  const path = currentPath();
   prepareDiscovery(url);
   if (document.querySelector("#program-data")) void import("./catalog.js").then(mod => mod.prepareCatalog(url, notice));
   if (document.querySelector(".lux-home")) void import("./home.js").then(mod => mod.prepareHome());
@@ -792,23 +500,14 @@ function setupPage() {
   if (document.querySelector("[data-modules]")) void loadCourse().then(mod => mod.prepareCourse());
   if (document.querySelector("[data-program-editor]")) void import("./program-editor.js").then(mod => mod.prepareProgramEditor());
   if (document.querySelector("textarea[data-rich]")) void loadFormat().then(mod => { cachedFormat = mod; });
-  alignOfficeNavigation();
-  openCabinetSection();
-  const recent = document.querySelector("[data-reading-title]");
-  if (recent) {
-    try {
-      const data = reading(true);
-      const path = currentPath();
-      data.recent = [{ kind: ({ dpo: "program", podcasts: "podcast", events: "event", changes: "change" })[recent.dataset.readingKind] || recent.dataset.readingKind, id: path.split("/").pop(), title: recent.dataset.readingTitle, path, at: Date.now() }, ...data.recent.filter(item => item.path !== path)].slice(0, 12);
-      store(readingKey, JSON.stringify(data));
-    } catch (error) { warn(error.message); }
-  }
-  renderReading();
+  if (document.querySelector("audio")) void loadAudio().then(mod => mod.prepareAudio(request));
+  if (path.startsWith("/admin")) void loadOffice().then(mod => { mod.alignOfficeNavigation(); mod.prepareOfficeFilters(); mod.showOfficeWarnings(); });
+  openCabinetSection(path);
+  recordRecentReading(path);
+  renderReading(url);
   prefillEmail();
   void prefillContacts();
   watchApplicationDock();
-  prepareOfficeFilters();
-  showOfficeWarnings();
   document.querySelectorAll("[data-member-link]").forEach(link => {
     link.dataset.guestLabel ||= link.textContent;
     link.dataset.guestHref ||= link.getAttribute("href");
@@ -819,80 +518,7 @@ function setupPage() {
   document.querySelectorAll("[data-member-only]").forEach(node => { node.hidden = !token(false); });
   document.querySelectorAll("[data-office-only]").forEach(node => { node.hidden = !token(true); });
   document.querySelectorAll("[data-reveal]").forEach(node => { node.setAttribute("data-revealed", "true"); node.classList.add("is-visible", "is-in"); });
-  document.querySelectorAll("audio").forEach(audio => {
-    const id = audio.closest("[data-episode]")?.dataset.episode;
-    if (!id) return;
-    const key = "pod-pos-" + id;
-    let lastSavedAt = 0;
-    const savePos = () => { lastSavedAt = Date.now(); store(key, String(Math.floor(audio.currentTime))); };
-    audio.addEventListener("loadedmetadata", () => { const position = Number(stored(key, "0")); if (Number.isFinite(position) && position < audio.duration - 5) audio.currentTime = Math.max(0, position); });
-    audio.addEventListener("timeupdate", () => { if (Date.now() - lastSavedAt >= 5000) savePos(); });
-    audio.addEventListener("pause", savePos);
-    audio.addEventListener("ended", savePos);
-    let retried = false;
-    let refreshing = false;
-    const player = audio.closest(".site-player");
-    const retry = player.querySelector("[data-audio-retry]");
-    const failure = player.querySelector("[data-audio-error]");
-    const renew = async () => {
-      if (refreshing) return;
-      refreshing = true;
-      const position = audio.currentTime;
-      const playing = !audio.paused;
-      try {
-        const fresh = await request("/podcasts");
-        const source = safeLink(fresh.items.find(item => item.id === id)?.audio_url);
-        if (!source) throw new Error("Ссылка на аудио недоступна. Проверьте подписку или повторите позже.");
-        failure.hidden = true;
-        retry.hidden = true;
-        audio.addEventListener("loadedmetadata", () => {
-          if (position > 0 && position < audio.duration - 5) audio.currentTime = position;
-          if (playing) void audio.play().catch(() => {});
-        }, { once: true });
-        audio.src = source;
-        audio.load();
-      } catch (error) {
-        failure.textContent = error.message;
-        failure.hidden = false;
-        retry.hidden = false;
-      } finally { refreshing = false; }
-    };
-    retry.addEventListener("click", () => { retried = true; void renew(); });
-    audio.addEventListener("error", () => {
-      if (!retried) { retried = true; void renew(); }
-      else { failure.textContent = "Не удалось загрузить аудио. Проверьте соединение и повторите."; failure.hidden = false; retry.hidden = false; }
-    });
-  });
   document.dispatchEvent(new Event("club-page-ready"));
-}
-
-async function supportThread(access) {
-  if (!/^[a-f0-9]{64}$/.test(access.key) || !/^[0-9a-f-]{36}$/.test(access.id)) throw new Error("Проверьте номер обращения и код доступа.");
-  const thread = await request("/support/" + access.id, "GET", undefined, { "x-support-key": access.key });
-  const section = document.querySelector("#support-thread");
-  section.replaceChildren(element("h3", "Переписка по обращению " + access.id));
-  for (const message of thread.messages || []) section.append(element("p", (message.author === "visitor" ? "Вы: " : "Поддержка: ") + message.text));
-  if (thread.status !== "closed") {
-    const form = element("form", undefined, { "data-support-message": "true" });
-    form.append(element("label", "Сообщение"));
-    const textarea = element("textarea", undefined, { name: "message", required: "true", minlength: "5", maxlength: "4000", "aria-label": "Сообщение в поддержку" });
-    form.append(textarea, element("button", "Отправить"));
-    form.addEventListener("submit", async event => {
-      event.preventDefault();
-      const button = form.querySelector("button");
-      button.disabled = true;
-      try { await request("/support/" + access.id + "/messages", "POST", { message: textarea.value }, { "x-support-key": access.key }); await supportThread(access); }
-      catch (error) { warn(error.message); } finally { button.disabled = false; }
-    });
-    section.append(form);
-  }
-  const remove = element("button", "Удалить обращение", { class: "site-danger" });
-  remove.addEventListener("click", async () => {
-    if (!(await confirmAction("Удалить переписку по этому обращению? Восстановить ее нельзя.", "Удалить", true))) return;
-    try { await request("/support/" + access.id, "DELETE", undefined, { "x-support-key": access.key }); section.replaceChildren(element("p", "Обращение удалено.")); sessionRemove("club-support-access"); }
-    catch (error) { warn(error.message); }
-  });
-  section.append(remove);
 }
 
 async function download(button) {
@@ -905,144 +531,6 @@ async function download(button) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
 }
-
-document.addEventListener("submit", async event => {
-  const form = event.target;
-  if (!(form instanceof HTMLFormElement) || (!form.dataset.api && !form.hasAttribute("data-support-open"))) return;
-  event.preventDefault();
-  const errorBox = form.querySelector("[data-error]");
-  if (errorBox) errorBox.hidden = true;
-  clearInvalid(form);
-  try {
-    if (form.hasAttribute("data-support-open")) { await supportThread(formBody(form)); return; }
-    await perform(form, form.hasAttribute("data-file") ? new FormData(form) : formBody(form));
-  } catch (error) { formError(form, error.message, error.field); }
-});
-
-document.addEventListener("input", event => {
-  const box = event.target.closest?.("form")?.querySelector("[data-error]");
-  if (box && !box.hidden) box.hidden = true;
-});
-
-let cachedFormat = null;
-document.addEventListener("click", switchCabinetSection);
-document.addEventListener("keydown", event => {
-  if (event.key === "Tab" && cachedFormat) cachedFormat.formatKey(event);
-});
-
-document.addEventListener("click", event => {
-  for (const menu of document.querySelectorAll(".office-more[open]")) if (!menu.contains(event.target)) menu.open = false;
-});
-
-document.addEventListener("keydown", event => {
-  if (event.key !== "Escape") return;
-  const menu = event.target.closest?.(".office-more[open]");
-  if (!menu) return;
-  menu.open = false;
-  menu.querySelector("summary").focus();
-});
-
-document.addEventListener("click", async event => {
-  const target = event.target.closest("[data-action],button[data-api],[data-download]");
-  if (!target) return;
-  try {
-    if (target.dataset.download) { await download(target); return; }
-    if (target.dataset.api) { await perform(target, target.dataset.method === "GET" || target.dataset.method === "DELETE" ? undefined : target.dataset.body ? JSON.parse(target.dataset.body) : {}); return; }
-    const action = target.dataset.action;
-    if (action === "refresh") await refresh();
-    else if (action === "close-toast") target.closest("#toast-error").hidden = true;
-    else if (action.startsWith("module-")) (await loadCourse()).moduleAction(target, action);
-    else if (action === "format") (await loadFormat()).formatAction(target);
-    else if (action === "add-person") await addPerson(target);
-    else if (action === "quote") await quotePromo(target);
-    else if (action === "office-menu") { if (toggleMenu(target)) alignOfficeNavigation(); }
-    else if (action === "menu") toggleMenu(target);
-    else if (action === "office-filters") toggleOfficeFilters(target);
-    else if (action === "logout" || action === "logout-office") {
-      let failure;
-      try { if (action === "logout-office" && token(true)) await request("/auth/admin-logout", "POST", {}); }
-      catch (error) { failure = error; }
-      finally {
-        store(action === "logout-office" ? officeKey : memberKey, null);
-        clearSensitiveStorage();
-      }
-      if (action === "logout") store("club_cart", null);
-      await refresh();
-      if (failure) throw failure;
-    } else if (action === "cookies") openCookies(target);
-    else if (action.startsWith("cookies-")) chooseCookies(action === "cookies-all" ? "all" : "essential");
-    else if (action.startsWith("vision")) vision(action);
-    else if (action === "save") {
-      const data = reading(true);
-      const path = target.dataset.href;
-      if (data.saved.some(item => item.path === path)) data.saved = data.saved.filter(item => item.path !== path);
-      else {
-        if (data.saved.length >= 200) throw new Error("Уже сохранено 200 материалов. Удалите один, чтобы добавить новый.");
-        const kind = { dpo: "program", podcasts: "podcast", events: "event", changes: "change" }[target.dataset.kind] || target.dataset.kind;
-        data.saved.unshift({ path, title: target.dataset.title, kind, id: path.split("/").pop(), at: Date.now() });
-      }
-      writeReading(data);
-    } else if (action === "remove-saved") {
-      const data = reading(true);
-      const removed = data.saved.find(item => item.path === target.dataset.href);
-      if (!removed) { renderReading(); return; }
-      data.saved = data.saved.filter(item => item.path !== target.dataset.href);
-      if (!store(readingKey, JSON.stringify(data))) return;
-      removedReading = removed;
-      renderReading();
-      const box = document.querySelector("[data-reading-undo]");
-      if (box) { box.hidden = false; box.querySelector("span").textContent = "Удалено: «" + removed.title + "»."; box.querySelector("button").focus(); }
-    } else if (action === "undo-reading") {
-      const data = reading(true);
-      if (!removedReading) return;
-      if (data.saved.length >= 200 && !data.saved.some(item => item.path === removedReading.path)) throw new Error("Уже сохранено 200 материалов. Освободите место, чтобы отменить удаление.");
-      if (!data.saved.some(item => item.path === removedReading.path)) data.saved.unshift(removedReading);
-      if (!store(readingKey, JSON.stringify(data))) return;
-      removedReading = null;
-      renderReading();
-      document.querySelector("[data-reading-search]")?.focus();
-      document.querySelector("[data-reading-undo]").hidden = true;
-    }
-    else if (action === "mark-read") {
-      const data = reading(true);
-      const path = target.dataset.href;
-      data.read = data.read.includes(path) ? data.read.filter(value => value !== path) : [path, ...data.read].slice(0, 500);
-      writeReading(data);
-    } else if (action === "clear-reading") {
-      const data = reading(true); data.recent = []; writeReading(data);
-    } else if (action === "copy" || action === "copy-invite") {
-      await copyText(action === "copy" ? target.dataset.value : location.origin + url("join?ref=" + encodeURIComponent(target.dataset.code)), target);
-    } else if (action === "media-preview") {
-      const response = await fetch(url("api/admin/media/" + encodeURIComponent(target.dataset.fileId || "") + "/content"), { headers: { authorization: `Bearer ${token(true)}` } });
-      if (!response.ok) throw new Error("Не удалось открыть файл. Проверьте доступ и повторите.");
-      const blob = URL.createObjectURL(await response.blob());
-      const content = document.querySelector("#dialog-content");
-      content.replaceChildren(element("h2", target.dataset.title, { id: "dialog-title" }));
-      const type = target.dataset.fileType.startsWith("image/") ? "img" : "audio";
-      content.append(element(type, undefined, { src: blob, ...(type === "img" ? { alt: target.dataset.title } : { controls: "" }) }));
-      const dialog = document.querySelector("#site-dialog");
-      dialog.addEventListener("close", () => { URL.revokeObjectURL(blob); content.replaceChildren(); }, { once: true });
-      dialog.showModal();
-    } else if (action === "close-dialog") document.querySelector("#site-dialog").close();
-    else if (action.startsWith("audio-")) {
-      const audio = target.closest(".site-player").querySelector("audio");
-      audio.currentTime = Math.max(0, Math.min(audio.duration || 0, audio.currentTime + (action === "audio-back" ? -15 : 15)));
-    } else if (action === "video") {
-      const href = safeLink(target.dataset.video);
-      const parsed = href ? new URL(href) : null;
-      if (!parsed || parsed.protocol !== "https:" || (parsed.hostname !== "rutube.ru" && parsed.hostname !== "www.rutube.ru")) throw new Error("Видео недоступно. Попробуйте обновить страницу позже.");
-      target.replaceWith(element("iframe", undefined, { src: parsed.href, title: "Видео подкаста", allow: "fullscreen", allowfullscreen: "", loading: "lazy", class: "site-video" }));
-    } else if (action === "leave-mini") {
-      sessionRemove("club_telegram_preview"); sessionRemove("club_pwa"); location.href = url("");
-    } else if (action === "telegram-login") {
-      const initData = window.Telegram?.WebApp?.initData;
-      if (!initData) throw new Error("Откройте мини-приложение клуба в Telegram или войдите по почте.");
-      const response = await request("/auth/telegram", "POST", { initData });
-      if (!response.token || !store(memberKey, response.token)) throw new Error("Не удалось сохранить вход. Разрешите хранилище браузера.");
-      location.href = url("lk");
-    } else if (action === "push-subscribe") await subscribePush();
-  } catch (error) { warn(error.message); }
-});
 
 function vision(action) {
   const html = document.documentElement;
@@ -1061,9 +549,6 @@ function vision(action) {
   renderVision(html);
   document.dispatchEvent(new Event("club-vision-change"));
 }
-
-let cookieOpener = null;
-const COOKIE_CHOICES = { all: "все cookies", "1": "все cookies", essential: "только необходимые", "0": "только необходимые" };
 
 function openCookies(trigger) {
   const banner = document.querySelector("#cookie-banner");
@@ -1103,32 +588,116 @@ async function subscribePush() {
   await request("/me/push/subscribe", "POST", subscription.toJSON()); notice("Уведомления включены.");
 }
 
+async function handleAction(target) {
+  const action = target.dataset.action;
+  if (handleReadingAction(action, target, url)) return;
+  if (action === "refresh") await refresh();
+  else if (action === "close-toast") target.closest("#toast-error").hidden = true;
+  else if (action.startsWith("module-")) (await loadCourse()).moduleAction(target, action);
+  else if (action === "format") (await loadFormat()).formatAction(target);
+  else if (action === "add-person") await (await loadOffice()).addPerson(target, request);
+  else if (action === "quote") await quotePromo(target);
+  else if (action === "office-menu") { if (toggleMenu(target)) (await loadOffice()).alignOfficeNavigation(); }
+  else if (action === "menu") toggleMenu(target);
+  else if (action === "office-filters") (await loadOffice()).toggleOfficeFilters(target);
+  else if (action === "logout" || action === "logout-office") {
+    let failure;
+    try { if (action === "logout-office" && token(true)) await request("/auth/admin-logout", "POST", {}); }
+    catch (error) { failure = error; }
+    finally {
+      store(action === "logout-office" ? officeKey : memberKey, null);
+      clearSensitiveStorage();
+    }
+    if (action === "logout") store("club_cart", null);
+    await refresh();
+    if (failure) throw failure;
+  } else if (action === "cookies") openCookies(target);
+  else if (action.startsWith("cookies-")) chooseCookies(action === "cookies-all" ? "all" : "essential");
+  else if (action.startsWith("vision")) vision(action);
+  else if (action === "copy" || action === "copy-invite") {
+    await copyText(action === "copy" ? target.dataset.value : location.origin + url("join?ref=" + encodeURIComponent(target.dataset.code)), target);
+  } else if (action === "media-preview") {
+    await (await loadOffice()).openMediaPreview(target, url, token(true));
+  } else if (action === "close-dialog") document.querySelector("#site-dialog").close();
+  else if (action.startsWith("audio-")) (await loadAudio()).seekAudio(target, action);
+  else if (action === "video") {
+    const href = safeLink(target.dataset.video);
+    const parsed = href ? new URL(href) : null;
+    if (!parsed || parsed.protocol !== "https:" || (parsed.hostname !== "rutube.ru" && parsed.hostname !== "www.rutube.ru")) throw new Error("Видео недоступно. Попробуйте обновить страницу позже.");
+    target.replaceWith(element("iframe", undefined, { src: parsed.href, title: "Видео подкаста", allow: "fullscreen", allowfullscreen: "", loading: "lazy", class: "site-video" }));
+  } else if (action === "leave-mini") {
+    sessionRemove("club_telegram_preview"); sessionRemove("club_pwa"); location.href = url("");
+  } else if (action === "telegram-login") {
+    const initData = window.Telegram?.WebApp?.initData;
+    if (!initData) throw new Error("Откройте мини-приложение клуба в Telegram или войдите по почте.");
+    const response = await request("/auth/telegram", "POST", { initData });
+    if (!response.token || !store(memberKey, response.token)) throw new Error("Не удалось сохранить вход. Разрешите хранилище браузера.");
+    location.href = url("lk");
+  } else if (action === "push-subscribe") await subscribePush();
+}
+
+document.addEventListener("submit", async event => {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement) || (!form.dataset.api && !form.hasAttribute("data-support-open"))) return;
+  event.preventDefault();
+  const errorBox = form.querySelector("[data-error]");
+  if (errorBox) errorBox.hidden = true;
+  clearInvalid(form);
+  try {
+    if (form.hasAttribute("data-support-open")) { await (await loadSupport()).supportThread(formBody(form), request); return; }
+    await perform(form, form.hasAttribute("data-file") ? new FormData(form) : formBody(form));
+  } catch (error) { formError(form, error.message, error.field); }
+});
+
 document.addEventListener("input", event => {
-  if (event.target.matches("[data-reading-search]")) renderReading();
+  const box = event.target.closest?.("form")?.querySelector("[data-error]");
+  if (box && !box.hidden) box.hidden = true;
+  if (event.target.matches("[data-reading-search]")) renderReading(url);
   if (event.target.matches("[data-quote-input]")) showQuote(event.target.form, "");
 });
+
+document.addEventListener("click", event => switchCabinetSection(event, currentPath()));
+document.addEventListener("keydown", event => {
+  if (event.key === "Tab" && cachedFormat) cachedFormat.formatKey(event);
+});
+
+document.addEventListener("click", event => {
+  for (const menu of document.querySelectorAll(".office-more[open]")) if (!menu.contains(event.target)) menu.open = false;
+});
+
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape") return;
+  const menu = event.target.closest?.(".office-more[open]");
+  if (menu) {
+    menu.open = false;
+    menu.querySelector("summary").focus();
+    return;
+  }
+  closeMenus();
+  dismissLoginHint(event.target);
+});
+
+document.addEventListener("click", async event => {
+  const target = event.target.closest("[data-action],button[data-api],[data-download]");
+  if (!target) return;
+  try {
+    if (target.dataset.download) { await download(target); return; }
+    if (target.dataset.api) { await perform(target, target.dataset.method === "GET" || target.dataset.method === "DELETE" ? undefined : target.dataset.body ? JSON.parse(target.dataset.body) : {}); return; }
+    await handleAction(target);
+  } catch (error) { warn(error.message); }
+});
+
 document.addEventListener("focusin", event => {
   if (event.target.matches?.(":focus-visible")) event.target.closest(".dpo-starts-grid article, .cabinet-tabs a")?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
 });
-function choosePointsReason(select) {
-  const form = select.form;
-  form.querySelectorAll("[data-points-field]").forEach(field => {
-    const shown = field.dataset.pointsField === select.value;
-    field.hidden = !shown;
-    field.querySelectorAll("input,select").forEach(input => { input.disabled = !shown; });
-  });
-  const programs = form.elements.program_id;
-  const source = document.getElementById("point-programs");
-  if (select.value === "program" && source && programs.options.length === 1) programs.append(source.content.cloneNode(true));
-}
 
 document.addEventListener("change", event => {
   if (event.target.matches("[data-person] input[type='checkbox']")) event.target.closest("[data-person]").querySelector("select").disabled = !event.target.checked;
-  if (event.target.matches("[data-image-upload]")) void uploadPhoto(event.target);
+  if (event.target.matches("[data-image-upload]")) void loadOffice().then(mod => mod.uploadPhoto(event.target, request));
   if (event.target.matches("[data-auto-submit]") && (event.target.type !== "file" || event.target.files.length)) event.target.form.requestSubmit();
-  if (event.target.matches("[data-points-reason]")) choosePointsReason(event.target);
-  if (event.target.matches("[data-audio-rate]")) event.target.closest(".site-player").querySelector("audio").playbackRate = Number(event.target.value);
-  if (event.target.matches("[data-unread-filter],[data-reading-kind]")) renderReading();
+  if (event.target.matches("[data-points-reason]")) void loadOffice().then(mod => mod.choosePointsReason(event.target));
+  if (event.target.matches("[data-audio-rate]")) void loadAudio().then(mod => mod.setAudioRate(event.target));
+  if (event.target.matches("[data-unread-filter],[data-reading-kind]")) renderReading(url);
   if (event.target.matches("[data-applicant]")) { toggleApplicant(event.target); showQuote(event.target.form, ""); }
   if (event.target.matches("input[name='interests']")) {
     const selected = event.target.form.querySelectorAll("input[name='interests']:checked");
@@ -1139,18 +708,14 @@ document.addEventListener("change", event => {
     if (limit) limit.textContent = full ? "Можно выбрать не больше " + fieldset.dataset.maxInterests + " интересов." : "";
   }
 });
-document.addEventListener("keydown", event => {
-  if (event.key !== "Escape") return;
-  closeMenus();
-  dismissLoginHint(event.target);
-});
+
 for (const join of document.querySelectorAll(".club-header__join")) {
   join.addEventListener("focusout", restoreLoginHint);
   join.addEventListener("mouseleave", restoreLoginHint);
 }
-document.addEventListener("club-reading-refresh", renderReading);
+document.addEventListener("club-reading-refresh", () => renderReading(url));
 window.addEventListener("storage", event => {
-  if (event.key === readingKey) renderReading();
+  if (event.key === readingKey) renderReading(url);
   else if (event.key === memberKey || event.key === officeKey) void refresh();
 });
 window.addEventListener("beforeinstallprompt", event => event.preventDefault());
@@ -1215,4 +780,3 @@ prepareSkeleton(base);
 void refreshLiveView().finally(hideSkeleton);
 void updateCartCount();
 void pageview();
-

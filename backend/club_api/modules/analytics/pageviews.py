@@ -13,8 +13,8 @@ ROUTE_LIMITS = {("POST", "/analytics/pageview"): 60}
 MAX_DAILY_PATHS = 500
 ALLOWED = [
     "/",
-    "/(?:dpo|merch|news|events)(?:/[\\w.-]+)?",
-    "/(?:podcasts|cart|join|forgot|reset|confirm|privacy|confidential|requisites)",
+    "/(?:dpo|merch|news|events|portfolio|give)(?:/[\\w.-]+)?",
+    "/(?:podcasts|cart|join|forgot|reset|confirm|privacy|confidential|requisites|about|documents|saved|search|terms|consent)",
     "/lk(?:/profile)?",
     "/support(?:/consent)?",
 ]

@@ -14,7 +14,17 @@ def paths(found):
 
 
 def test_empty_site_lists_only_pages_that_always_have_text():
-    assert paths(EMPTY) == ["/", "/join", "/about", "/give", "/support", "/documents", "/requisites"]
+    assert paths(EMPTY) == [
+        "/",
+        "/join",
+        "/about",
+        "/give",
+        "/support",
+        "/documents",
+        "/requisites",
+        "/terms",
+        "/consent",
+    ]
 
 
 def test_closed_registration_keeps_the_join_page_out_of_the_map():
@@ -25,6 +35,8 @@ def test_closed_registration_keeps_the_join_page_out_of_the_map():
         "/support",
         "/documents",
         "/requisites",
+        "/terms",
+        "/consent",
     ]
 
 
@@ -67,10 +79,22 @@ def test_xml_puts_date_only_where_it_is_known_and_sorts_by_priority():
 def test_robots_opens_media_hides_service_pages_and_names_the_sitemap():
     lines = robots_text(SITE).splitlines()
     assert lines[:3] == ["User-agent: *", "Allow: /", "Allow: /api/media/"]
-    for path in ("/api/", "/lk", "/admin", "/cart", "/views/", "/search", "/saved", "/pay/", "/reset", "/forgot"):
+    for path in (
+        "/api/",
+        "/lk",
+        "/admin",
+        "/cart",
+        "/views/",
+        "/search",
+        "/saved",
+        "/pay/",
+        "/reset",
+        "/forgot",
+        "/tg",
+    ):
         assert "Disallow: " + path in lines
     assert "Disallow: /join" not in lines and "Disallow: /give" not in lines
-    assert "Clean-param: utm_source&utm_medium&utm_campaign&utm_content&utm_term&source" in lines
+    assert "Clean-param: utm_source&utm_medium&utm_campaign&utm_content&utm_term&source&month" in lines
     assert lines[-1] == "Sitemap: " + SITE + "/sitemap.xml"
 
 

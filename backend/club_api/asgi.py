@@ -22,6 +22,7 @@ class RequestHandler(ASGIHandler):
         if request:
             request.services = scope["club.services"]
             request.background_tasks = scope["club.background_tasks"]
+            request.request_id = scope.get("club.request_id")
         return request, error
 
 

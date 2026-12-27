@@ -1,6 +1,6 @@
 import re
 
-from club_web.formatting import lowest_price, media, open_cohorts
+from club_web.formatting import lowest_price, media, open_cohorts, safe_url
 from club_web.seo import PAGES, SITE_NAME, absolute, brief, cover
 
 CONTEXT = "https://schema.org"
@@ -102,7 +102,8 @@ def article(data, site_url, url):
 
 def event_place(item):
     if item.get("format") == "online":
-        return {"@type": "VirtualLocation", "url": item.get("reg_url")} if item.get("reg_url") else None
+        url = safe_url(item.get("reg_url"))
+        return {"@type": "VirtualLocation", "url": url} if url else None
     return {"@type": "Place", "name": item["location"], "address": item["location"]} if item.get("location") else None
 
 

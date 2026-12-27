@@ -2,11 +2,13 @@ import json
 import logging
 import re
 from types import SimpleNamespace
+from uuid import uuid4
 
 from club_api.core.errors import ApiError
 from club_api.core.security import RateLimits, client_ip
 
 logger = logging.getLogger("club.http")
+REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 JSON_BODY_LIMIT = 256 * 1024
 UPLOAD_BODY_LIMIT = 129 * 1024 * 1024
 AVATAR_BODY_LIMIT = 4 * 1024 * 1024
@@ -49,7 +51,12 @@ def safe_log_path(path):
     return "/transfers/<redacted>" if REDACT_TRANSFER.match(path) else path
 
 
-def secured_headers(path, headers):
+def resolve_request_id(headers):
+    incoming = headers.get("x-request-id", "").strip()
+    return incoming if REQUEST_ID_PATTERN.fullmatch(incoming) else uuid4().hex[:16]
+
+
+def secured_headers(path, headers, request_id=None):
     result = [(key, value) for key, value in headers]
     uncached = path.startswith(UNCACHED_PREFIXES) or path in UNCACHED_PATHS
     has_no_store = any(key.lower() == b"cache-control" and b"no-store" in value.lower() for key, value in result)
@@ -60,6 +67,8 @@ def secured_headers(path, headers):
         encoded = key.encode()
         if encoded not in present:
             result.append((encoded, value.encode()))
+    if request_id and b"x-request-id" not in present:
+        result.append((b"x-request-id", request_id.encode()))
     if uncached and not has_no_store:
         result.append((b"cache-control", b"no-store"))
     return result
@@ -146,15 +155,15 @@ def bounded(receive, maximum):
 
 
 class Exchange:
-    def __init__(self, send, path):
-        self.send, self.path = send, path
+    def __init__(self, send, path, request_id=None):
+        self.send, self.path, self.request_id = send, path, request_id
         self.status, self.started = None, False
 
     async def secure_send(self, message):
         if message["type"] == "http.response.start":
             self.started = True
             self.status = message["status"]
-            message["headers"] = secured_headers(self.path, message["headers"])
+            message["headers"] = secured_headers(self.path, message["headers"], self.request_id)
         await self.send(message)
 
     async def error(self, code, text):
@@ -223,18 +232,31 @@ class SecurityMiddleware:
                 await send({"type": "websocket.close", "code": 1008})
             return None
         path, method = scope["path"], scope["method"]
+        headers = {key.decode().lower(): value.decode("latin1") for key, value in scope["headers"]}
+        request_id = resolve_request_id(headers)
         request = SimpleNamespace(
             META={"REMOTE_ADDR": scope.get("client", ("", 0))[0]},
-            headers={key.decode().lower(): value.decode("latin1") for key, value in scope["headers"]},
+            headers=headers,
             method=method,
             path=path,
         )
-        exchange = Exchange(send, path)
+        exchange = Exchange(send, path, request_id)
         if self.limited(client_ip(request), method, path):
-            return await exchange.error(429, TOO_MANY)
+            await exchange.error(429, TOO_MANY)
+            logger.info("%s %s %s", method, safe_log_path(path), 429, extra={"request_id": request_id, "status": 429})
+            return None
         actual_receive = await self.receiver(receive, request, exchange)
-        if actual_receive is not None:
-            await self.serve(scope, actual_receive, exchange, method, path)
+        if actual_receive is None:
+            if exchange.started:
+                logger.info(
+                    "%s %s %s",
+                    method,
+                    safe_log_path(path),
+                    exchange.status,
+                    extra={"request_id": request_id, "status": exchange.status},
+                )
+            return None
+        await self.serve({**scope, "club.request_id": request_id}, actual_receive, exchange, method, path)
 
     async def serve(self, scope, receive, exchange, method, path):
         try:
@@ -243,15 +265,23 @@ class SecurityMiddleware:
             if exchange.started:
                 raise RuntimeError("Ошибка после начала ответа") from None
             await exchange.error(exception.status, exception.message)
-        except Exception:
+        except Exception as error:
             from club_api.observability.errors import capture
 
             capture("request_failed")
-            logger.error("Не удалось обработать запрос")
+            logger.error(
+                "Не удалось обработать запрос",
+                extra={"request_id": exchange.request_id, "error_type": type(error).__name__},
+            )
             if exchange.started:
                 raise RuntimeError("Ошибка после начала ответа") from None
             await exchange.error(500, "Внутренняя ошибка.")
         finally:
+            status = exchange.status if exchange.started else "disconnected"
             logger.info(
-                "%s %s %s", method, safe_log_path(path), exchange.status if exchange.started else "disconnected"
+                "%s %s %s",
+                method,
+                safe_log_path(path),
+                status,
+                extra={"request_id": exchange.request_id, "status": status},
             )

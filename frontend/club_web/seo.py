@@ -25,6 +25,7 @@ HIDDEN_PREFIXES = (
     "/pay/",
     "/support/consent",
     "/give/thanks",
+    "/tg",
 )
 LIST_PATHS = ("/portfolio", "/news", "/merch", "/events", "/podcasts")
 PAGES = {
@@ -71,6 +72,14 @@ PAGES = {
     "/requisites": (
         "Реквизиты" + SEPARATOR + SITE_NAME,
         "ОГРН, ИНН, КПП и адрес АНО «Клуб выпускников факультета Права НИУ ВШЭ».",
+    ),
+    "/terms": (
+        "Пользовательское соглашение" + SEPARATOR + SITE_NAME,
+        "Условия использования сайта и сервисов клуба выпускников факультета права НИУ ВШЭ.",
+    ),
+    "/consent": (
+        "Согласие на обработку персональных данных" + SEPARATOR + SITE_NAME,
+        "Условия согласия на обработку персональных данных участников клуба выпускников факультета права НИУ ВШЭ.",
     ),
 }
 
@@ -150,6 +159,8 @@ def robots(data):
     path = data["path"]
     if data["status"] != 200 or path.startswith(HIDDEN_PREFIXES) or not features.section_enabled(path):
         return HIDDEN
+    if path == "/events" and not data.get("item") and (data.get("query") or {}).get("month"):
+        return EMPTY_LIST
     if path in LIST_PATHS and not data.get("items") and not data.get("item"):
         return EMPTY_LIST
     if path == JOIN_PATH and not data.get("registration_open"):

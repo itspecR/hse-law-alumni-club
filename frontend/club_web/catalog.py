@@ -1,8 +1,16 @@
 import re
 from datetime import UTC, date, datetime
-from zoneinfo import ZoneInfo
 
-from club_web.formatting import FORMAT_LABELS, MONTHS, PRICE_PENDING, enrollment_open, program_start, rub, safe_url
+from club_web.formatting import (
+    FORMAT_LABELS,
+    MONTHS,
+    MOSCOW,
+    PRICE_PENDING,
+    enrollment_open,
+    program_start,
+    rub,
+    safe_url,
+)
 from club_web.formatting import date as date_label
 
 UPCOMING_LIMIT = 6
@@ -11,7 +19,7 @@ FREE = "Бесплатно"
 
 
 def moscow_today():
-    return datetime.now(UTC).astimezone(ZoneInfo("Europe/Moscow")).date()
+    return datetime.now(UTC).astimezone(MOSCOW).date()
 
 
 def price_label(price):
@@ -25,7 +33,7 @@ def start_day(value):
         return None
     try:
         instant = datetime.fromisoformat(value.replace("Z", "+00:00"))
-        return instant.astimezone(ZoneInfo("Europe/Moscow")).date() if instant.tzinfo else instant.date()
+        return instant.astimezone(MOSCOW).date() if instant.tzinfo else instant.date()
     except ValueError:
         match = re.fullmatch(r"\s*(\d{1,2})\s+([а-я]+)\s+(\d{4})(?:\s*г\.?)?\s*", value.casefold())
         if not match or match[2] not in MONTHS:

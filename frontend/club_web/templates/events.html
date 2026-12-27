@@ -10,9 +10,9 @@
 {% if not item %}
 <section class="site-calendar" aria-label="Календарь событий">
 <header class="site-actions">
-<a href="?month={{ calendar.previous }}" data-calendar-month="previous" aria-label="Предыдущий месяц">←</a>
+<a href="?month={{ calendar.previous }}" rel="nofollow" data-calendar-month="previous" aria-label="Предыдущий месяц">←</a>
 <h2>{{ calendar.title }}</h2>
-<a href="?month={{ calendar.next }}" data-calendar-month="next" aria-label="Следующий месяц">→</a>
+<a href="?month={{ calendar.next }}" rel="nofollow" data-calendar-month="next" aria-label="Следующий месяц">→</a>
 </header>
 {% if not items %}{{ empty('Ближайших событий пока нет' if calendar.current else 'В ' + calendar.within + ' событий нет', 'Анонсы публикуем в Telegram-канале клуба. По вопросам пишите на почту.', telegram_channel, 'Канал клуба в Telegram', legal.operator.email) }}{% else %}
 <div class="site-calendar-grid">
