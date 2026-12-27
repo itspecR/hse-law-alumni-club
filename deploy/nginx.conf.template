@@ -100,7 +100,7 @@ http {
             proxy_pass http://api:3000;
         }
         location ~ ^/api/auth/(?:admin-code|login-code|confirm|resend-confirmation|telegram)$ {
-            limit_req zone=auth_code burst=15 nodelay;
+            limit_req zone=auth_code burst=10 nodelay;
             rewrite ^/api/(.*)$ /$1 break;
             proxy_pass http://api:3000;
         }
