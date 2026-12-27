@@ -294,12 +294,14 @@ class AuthService:
 
     async def resolve_admin(self, request):
         token = self.bearer(request)
-        cached = getattr(request, "_club_admin_cache", None)
-        if cached is not None and cached[0] == token:
-            return cached[1]
+        cacheable = hasattr(request, "services")
+        cached = getattr(request, "_club_admin_cache", None) if cacheable else None
+        if cached is not None and cached[0] is self and cached[1] == token:
+            return cached[2]
         payload = self.admin_payload(request)
         resolved = await self.checked(self.admin_session, payload, ADMIN_CHECK_FAILED) if payload else None
-        request._club_admin_cache = (token, resolved)
+        if cacheable:
+            request._club_admin_cache = (self, token, resolved)
         return resolved
 
     def alumni_payload(self, request):
@@ -330,12 +332,14 @@ class AuthService:
 
     async def resolve_alumni(self, request):
         token = self.bearer(request)
-        cached = getattr(request, "_club_alumni_cache", None)
-        if cached is not None and cached[0] == token:
-            return cached[1]
+        cacheable = hasattr(request, "services")
+        cached = getattr(request, "_club_alumni_cache", None) if cacheable else None
+        if cached is not None and cached[0] is self and cached[1] == token:
+            return cached[2]
         payload = self.alumni_payload(request)
         resolved = await self.checked(self.alumni_session, payload, ALUMNI_CHECK_FAILED) if payload else None
-        request._club_alumni_cache = (token, resolved)
+        if cacheable:
+            request._club_alumni_cache = (self, token, resolved)
         return resolved
 
     async def revoke_admin(self, jti):

@@ -13,7 +13,7 @@ THEME_LAYER = "lux.css"
 VERSION_LENGTH = 12
 VERSIONED_IMAGE = "themis-alive*.webp"
 MODULE_IMPORT = re.compile(r'((?:from\s+|import\()"\./[\w-]+\.js)"')
-PRECACHE_SKIP_JS = frozenset({"course.js", "program-editor.js", "format.js", "mini.js"})
+PRECACHE_SKIP_JS = frozenset({"course.js", "program-editor.js", "format.js"})
 PRECACHE_FONTS = frozenset(
     {
         "HSESans-Thin.woff2",

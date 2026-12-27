@@ -70,19 +70,20 @@ async def known_urls(state, urls=None):
         unique = list(dict.fromkeys(urls))
         if not unique:
             return set()
-        inbox = await state.store.read(
-            "club_news_inbox",
-            filters={"source_url": {"_in": unique}, "state": {"_neq": "new"}},
-            fields=("source_url",),
-            limit=-1,
-        )
-        published = await state.store.read(
-            "news",
-            filters={"source_url": {"_in": unique}},
-            fields=("source_url",),
-            limit=-1,
-        )
-        return {row["source_url"] for row in (*inbox, *published) if row["source_url"]}
+        async with state.database.connection() as connection:
+
+            def fetch():
+                from club_api.db.models import News, NewsInbox
+
+                inbox = set(
+                    NewsInbox.objects.filter(source_url__in=unique)
+                    .exclude(state="new")
+                    .values_list("source_url", flat=True)
+                )
+                published = set(News.objects.filter(source_url__in=unique).values_list("source_url", flat=True))
+                return inbox | published
+
+            return {url for url in await connection.run(fetch) if url}
     rows = await state.database.rows(
         "SELECT source_url FROM club_news_inbox WHERE state<>'new' "
         "UNION SELECT source_url FROM news WHERE source_url IS NOT NULL"

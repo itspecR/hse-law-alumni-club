@@ -1,4 +1,5 @@
 import { prepareDiscovery } from "./discovery.js";
+import { prepareMini } from "./mini.js";
 import { hideSkeleton, prepareSkeleton } from "./skeleton.js";
 import { focusHeading, focusMark, focusPageStart, restoreFocus } from "./focus.js";
 import { clearInvalid, fieldMessage, invalidControl, markInvalid } from "./field-errors.js";
@@ -15,15 +16,6 @@ function loadCourse() {
 
 function loadFormat() {
   return (formatModule ||= import("./format.js"));
-}
-
-function needsMini(path) {
-  if (path === "/tg" || document.body?.dataset.miniEnabled === "true" || window.Telegram?.WebApp?.initData) return true;
-  if (matchMedia("(display-mode: standalone)").matches) return true;
-  const query = new URLSearchParams(location.search);
-  if (query.get("pwa") === "1" || query.get("source") === "pwa" || query.get("site") === "1" || query.has("tgWebAppData")) return true;
-  if (location.hash.includes("tgWebAppData")) return true;
-  return sessionGet("club_pwa") === "1" || sessionGet("club_telegram_preview") === "1";
 }
 
 const base = document.body.dataset.base || "/";
@@ -1174,7 +1166,7 @@ try {
 renderVision();
 const cookieBanner = document.querySelector("#cookie-banner");
 if (cookieBanner) cookieBanner.hidden = ["all", "essential", "0", "1"].includes(stored("club_cookie_consent"));
-if (needsMini(currentPath())) void import("./mini.js").then(mod => mod.prepareMini(currentPath(), url));
+prepareMini(currentPath(), url);
 const chromeSizes = [[".mobile-tabs", "--tabs-h", 0], ["#cookie-banner", "--cookie-h", 32]];
 const measureChrome = () => {
   const measurements = chromeSizes.map(([selector, property, gap]) => {

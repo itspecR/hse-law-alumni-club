@@ -43,7 +43,7 @@ async def test_auth_request_cache_avoids_duplicate_lookups():
     auth.admin_session = AsyncMock(
         return_value={"userId": "11111111-1111-1111-1111-111111111111", "role": "admin", "jti": "j1"}
     )
-    request = SimpleNamespace(headers={"authorization": f"Bearer {token}"})
+    request = SimpleNamespace(headers={"authorization": f"Bearer {token}"}, services=SimpleNamespace())
     first = await auth.resolve_admin(request)
     second = await auth.resolve_admin(request)
     assert first == second and auth.admin_session.await_count == 1
