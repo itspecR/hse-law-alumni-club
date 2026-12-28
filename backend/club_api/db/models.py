@@ -59,6 +59,9 @@ class Alumnus(models.Model):
         indexes = [
             models.Index(fields=["verification_status"], name="idx_alumni_verif"),
             models.Index(fields=["cohort"], name="idx_alumni_cohort"),
+            models.Index(fields=["avatar"], name="idx_alumni_avatar"),
+            models.Index(fields=["education_document"], name="idx_alumni_edu_doc"),
+            models.Index(fields=["podcast_sub_until"], name="idx_alumni_podcast_sub"),
         ]
 
 
@@ -72,6 +75,9 @@ class AlumniAchievements(models.Model):
 
     class Meta:
         db_table = "alumni_achievements"
+        constraints = [
+            models.UniqueConstraint(fields=("alumni", "achievement"), name="uq_alumni_achievements_pair"),
+        ]
 
 
 class AlumniFriends(models.Model):
@@ -98,6 +104,7 @@ class AuditLog(models.Model):
         db_table = "audit_log"
         indexes = [
             models.Index(fields=["created_at"], name="idx_audit_created"),
+            models.Index(fields=["event", "created_at"], name="idx_audit_event_created"),
         ]
 
 
@@ -139,6 +146,9 @@ class Carts(models.Model):
         db_table = "carts"
         indexes = [
             models.Index(fields=["session_token"], name="idx_carts_session"),
+        ]
+        constraints = [
+            models.UniqueConstraint(fields=("session_token",), name="uq_carts_session_token"),
         ]
 
 
@@ -211,6 +221,8 @@ class MailOutbox(models.Model):
         indexes = [
             models.Index(fields=["status", "next_attempt_at"], name="club_mail_outbox_due_idx"),
             models.Index(fields=["to_addr", "-created_at"], name="club_mail_outbox_confirmation_"),
+            models.Index(fields=["status", "created_at"], name="idx_mail_outbox_status_at"),
+            models.Index(fields=["owner_user_id"], name="idx_mail_outbox_owner_user"),
         ]
 
 
@@ -237,6 +249,7 @@ class FiscalReceipts(models.Model):
                 name="club_fiscal_receipts_status_check",
             ),
             models.CheckConstraint(condition=models.Q(kind__in=["sale"]), name="club_fiscal_receipts_kind_check"),
+            models.UniqueConstraint(fields=("order", "kind"), name="uq_fiscal_receipts_order_kind"),
         ]
         indexes = [models.Index(fields=["status", "next_attempt_at"], name="club_fiscal_receipts_due_idx")]
 
@@ -278,7 +291,13 @@ class Donations(models.Model):
 
     class Meta:
         db_table = "club_donations"
-        indexes = [models.Index(fields=["status", "created_at"], name="club_donations_status_created")]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="club_donations_amount_positive"),
+        ]
+        indexes = [
+            models.Index(fields=["status", "created_at"], name="club_donations_status_created"),
+            models.Index(fields=["created_at"], name="idx_donations_created"),
+        ]
 
 
 class Campaigns(models.Model):
@@ -320,6 +339,9 @@ class Campaigns(models.Model):
 
     class Meta:
         db_table = "club_campaigns"
+        indexes = [
+            models.Index(fields=["status", "created_at"], name="idx_campaigns_status_created"),
+        ]
 
 
 class CampaignTrainers(models.Model):
@@ -545,6 +567,9 @@ class MediaFile(models.Model):
 
     class Meta:
         db_table = "directus_files"
+        indexes = [
+            models.Index(fields=["storage", "filename_disk"], name="idx_directus_files_disk"),
+        ]
 
 
 class UserRole(models.Model):
@@ -623,6 +648,9 @@ class Events(models.Model):
 
     class Meta:
         db_table = "events"
+        indexes = [
+            models.Index(fields=["status", "starts_at"], name="idx_events_status_starts"),
+        ]
 
 
 class Levels(models.Model):
@@ -653,6 +681,9 @@ class News(models.Model):
 
     class Meta:
         db_table = "news"
+        indexes = [
+            models.Index(fields=["status", "published_at"], name="idx_news_status_published"),
+        ]
 
 
 class Offers(models.Model):
@@ -714,6 +745,8 @@ class Orders(models.Model):
         indexes = [
             models.Index(fields=["status"], name="idx_orders_status"),
             models.Index(fields=["created_at"], name="idx_orders_created"),
+            models.Index(fields=["status", "created_at"], name="idx_orders_status_created"),
+            models.Index(fields=["alumni", "created_at"], name="idx_orders_alumni_created"),
         ]
 
 
@@ -797,6 +830,9 @@ class PointsLedger(models.Model):
 
     class Meta:
         db_table = "points_ledger"
+        indexes = [
+            models.Index(fields=["alumni", "created_at"], name="idx_points_ledger_alumni_at"),
+        ]
 
 
 class Products(models.Model):
@@ -814,6 +850,10 @@ class Products(models.Model):
 
     class Meta:
         db_table = "products"
+        constraints = [
+            models.CheckConstraint(condition=models.Q(stock__gte=0), name="products_stock_non_negative"),
+            models.CheckConstraint(condition=models.Q(price__gte=0), name="products_price_non_negative"),
+        ]
 
 
 class ProgramCohorts(models.Model):
@@ -876,6 +916,10 @@ class Programs(models.Model):
         db_table = "programs"
         constraints = [
             models.CheckConstraint(condition=models.Q(catalog__in=PROGRAM_CATALOGS), name="programs_catalog_check"),
+            models.CheckConstraint(condition=models.Q(price__gte=0), name="programs_price_non_negative"),
+        ]
+        indexes = [
+            models.Index(fields=["catalog", "status"], name="idx_programs_catalog_status"),
         ]
 
 
