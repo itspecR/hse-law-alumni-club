@@ -244,6 +244,64 @@ class RestoreResourceGuards(unittest.TestCase):
                 restoring.decrypt_snapshot(snapshot, rejected, key)
             self.assertFalse(rejected.exists())
 
+    def test_v2_authenticated_encryption_roundtrip_and_mac_rejects_before_openssl(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = pathlib.Path(temp)
+            original, snapshot = directory / 'source', directory / 'snapshot.v2.enc'
+            original.write_bytes(b'authenticated backup block!' * 8000)
+            key = 'a' * 64
+            backup.encrypt_snapshot(original, snapshot, key)
+            self.assertTrue(snapshot.read_bytes().startswith(backup.ENVELOPE_MAGIC))
+            self.assertEqual(snapshot.stat().st_mode & 0o777, 0o600)
+            destination = directory / 'plaintext'
+            restoring.decrypt_snapshot(snapshot, destination, key)
+            self.assertEqual(destination.read_bytes(), original.read_bytes())
+            self.assertEqual(destination.stat().st_mode & 0o777, 0o600)
+            raw = snapshot.read_bytes()
+            tampered_cases = [
+                ('salt', raw[:10] + bytes([raw[10] ^ 1]) + raw[11:]),
+                ('ciphertext', raw[:40] + bytes([raw[40] ^ 1]) + raw[41:]),
+                ('mac', raw[:-1] + bytes([raw[-1] ^ 1])),
+            ]
+            for label, payload in tampered_cases:
+                bad = directory / f'tampered-{label}.enc'
+                bad.write_bytes(payload)
+                bad.chmod(0o600)
+                out = directory / f'out-{label}'
+                with self.subTest(label=label), patch.object(restoring.subprocess, 'Popen') as decrypt:
+                    with self.assertRaisesRegex(ValueError, 'подлинность'):
+                        restoring.decrypt_snapshot(bad, out, key)
+                    decrypt.assert_not_called()
+                self.assertFalse(out.exists())
+            wrong_key_out = directory / 'out-wrong-key'
+            with patch.object(restoring.subprocess, 'Popen') as decrypt:
+                with self.assertRaisesRegex(ValueError, 'подлинность'):
+                    restoring.decrypt_snapshot(snapshot, wrong_key_out, 'b' * 64)
+                decrypt.assert_not_called()
+            self.assertFalse(wrong_key_out.exists())
+            truncated = directory / 'truncated.enc'
+            truncated.write_bytes(backup.ENVELOPE_MAGIC + b'short')
+            truncated.chmod(0o600)
+            with patch.object(restoring.subprocess, 'Popen') as decrypt:
+                with self.assertRaisesRegex(ValueError, 'заголовок'):
+                    restoring.decrypt_snapshot(truncated, directory / 'out-short', key)
+                decrypt.assert_not_called()
+
+    def test_snapshot_metadata_accepts_v1_and_v2_formats(self):
+        with tempfile.TemporaryDirectory() as temp:
+            work = pathlib.Path(temp)
+            with patch.object(restoring, 'revision', return_value='a' * 40):
+                for fmt in (backup.LEGACY_SNAPSHOT_FORMAT, backup.SNAPSHOT_FORMAT):
+                    (work / 'metadata.json').write_text(
+                        json.dumps({'format': fmt, 'revision': 'a' * 40, 'database_bytes': 10, 'uploads_bytes': 20})
+                    )
+                    self.assertEqual(restoring.snapshot_metadata(work)['format'], fmt)
+                (work / 'metadata.json').write_text(
+                    json.dumps({'format': 'club-mariadb-backup-v9', 'revision': 'a' * 40, 'database_bytes': 10, 'uploads_bytes': 20})
+                )
+                with self.assertRaisesRegex(ValueError, 'ревизии'):
+                    restoring.snapshot_metadata(work)
+
 
 class FakeServer:
     def __init__(self, tables):

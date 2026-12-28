@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import json
 import os
 import pathlib
@@ -7,11 +9,20 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import threading
 import time
 from collections import namedtuple
 from urllib.parse import urlsplit
 
-from mariadb_backup import ENCRYPTION_KEY, SNAPSHOT_FILES, SNAPSHOT_FORMAT
+from mariadb_backup import (
+    ENCRYPTION_KEY,
+    ENVELOPE_MAC_BYTES,
+    ENVELOPE_MAGIC,
+    ENVELOPE_SALT_BYTES,
+    SNAPSHOT_FILES,
+    SUPPORTED_SNAPSHOT_FORMATS,
+    derive_envelope_keys,
+)
 from mariadb_common import (
     HELPERS,
     Context,
@@ -49,6 +60,75 @@ def snapshot_budget(size, directory):
         raise ValueError("Недостаточно места для расшифровки снимка с резервом 1 GiB")
 
 
+def verify_v2_envelope(ciphertext, total_size, key):
+    overhead = len(ENVELOPE_MAGIC) + ENVELOPE_SALT_BYTES + ENVELOPE_MAC_BYTES
+    if total_size <= overhead:
+        raise ValueError("Поврежденный заголовок зашифрованного снимка")
+    salt = ciphertext.read(ENVELOPE_SALT_BYTES)
+    enc_pass, mac_key = derive_envelope_keys(key, salt)
+    payload_size = total_size - overhead
+    authenticator = hmac.new(mac_key, ENVELOPE_MAGIC + salt, hashlib.sha256)
+    remaining = payload_size
+    while remaining > 0:
+        chunk = ciphertext.read(min(RESTORE_CHUNK_BYTES, remaining))
+        if not chunk:
+            raise ValueError("Неожиданный конец зашифрованного снимка")
+        authenticator.update(chunk)
+        remaining -= len(chunk)
+    tag = ciphertext.read(ENVELOPE_MAC_BYTES)
+    if len(tag) != ENVELOPE_MAC_BYTES or not hmac.compare_digest(authenticator.digest(), tag):
+        raise ValueError("Не удалось проверить подлинность снимка")
+    ciphertext.seek(len(ENVELOPE_MAGIC) + ENVELOPE_SALT_BYTES)
+    return enc_pass, payload_size
+
+
+def feed_ciphertext(source, pipe, remaining, errors):
+    try:
+        while remaining > 0:
+            chunk = source.read(min(RESTORE_CHUNK_BYTES, remaining))
+            if not chunk:
+                break
+            pipe.write(chunk)
+            remaining -= len(chunk)
+    except BrokenPipeError:
+        pass
+    except BaseException as error:
+        errors.append(error)
+    finally:
+        pipe.close()
+
+
+def stream_decrypted(process, destination, limit, feeder=None, errors=None):
+    descriptor = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(descriptor, "wb") as plaintext:
+            try:
+                written = 0
+                while chunk := process.stdout.read(RESTORE_CHUNK_BYTES):
+                    written += len(chunk)
+                    if written > limit:
+                        raise ValueError("Расшифрованный снимок превысил исходный размер")
+                    if shutil.disk_usage(destination.parent).free < RESTORE_RESERVE_BYTES + len(chunk):
+                        raise ValueError("Исчерпан резерв места для восстановления")
+                    plaintext.write(chunk)
+                if feeder is not None:
+                    feeder.join()
+                if errors:
+                    raise errors[0]
+                if process.wait() != 0:
+                    raise ValueError("Не удалось расшифровать снимок")
+            except BaseException:
+                process.kill()
+                if feeder is not None:
+                    feeder.join()
+                raise
+            finally:
+                process.stdout.close()
+    except BaseException:
+        destination.unlink(missing_ok=True)
+        raise
+
+
 def decrypt_snapshot(snapshot, destination, key):
     descriptor = os.open(snapshot, os.O_RDONLY | os.O_NOFOLLOW)
     with os.fdopen(descriptor, "rb") as ciphertext:
@@ -56,45 +136,55 @@ def decrypt_snapshot(snapshot, destination, key):
         if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
             raise ValueError("Снимок должен быть закрытым обычным файлом текущего оператора")
         snapshot_budget(info.st_size, destination.parent)
-        descriptor = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        try:
-            with os.fdopen(descriptor, "wb") as plaintext:
-                with subprocess.Popen(
-                    [
-                        shutil.which("openssl") or "openssl",
-                        "enc",
-                        "-d",
-                        "-aes-256-cbc",
-                        "-pbkdf2",
-                        "-iter",
-                        "200000",
-                        "-pass",
-                        "env:BACKUP_ENCRYPTION_KEY",
-                    ],
-                    stdin=ciphertext,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.DEVNULL,
-                    env={"PATH": os.environ["PATH"], "BACKUP_ENCRYPTION_KEY": key},
-                ) as process:
-                    try:
-                        written = 0
-                        while chunk := process.stdout.read(RESTORE_CHUNK_BYTES):
-                            written += len(chunk)
-                            if written > info.st_size:
-                                raise ValueError("Расшифрованный снимок превысил исходный размер")
-                            if shutil.disk_usage(destination.parent).free < RESTORE_RESERVE_BYTES + len(chunk):
-                                raise ValueError("Исчерпан резерв места для восстановления")
-                            plaintext.write(chunk)
-                        if process.wait() != 0:
-                            raise ValueError("Не удалось расшифровать снимок")
-                    except BaseException:
-                        process.kill()
-                        raise
-                    finally:
-                        process.stdout.close()
-        except BaseException:
-            destination.unlink(missing_ok=True)
-            raise
+        header = ciphertext.read(len(ENVELOPE_MAGIC))
+        if header == ENVELOPE_MAGIC:
+            enc_pass, payload_size = verify_v2_envelope(ciphertext, info.st_size, key)
+            errors = []
+            with subprocess.Popen(
+                [
+                    shutil.which("openssl") or "openssl",
+                    "enc",
+                    "-d",
+                    "-aes-256-cbc",
+                    "-pbkdf2",
+                    "-iter",
+                    "200000",
+                    "-pass",
+                    "env:BACKUP_ENCRYPTION_KEY",
+                ],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                env={"PATH": os.environ["PATH"], "BACKUP_ENCRYPTION_KEY": enc_pass},
+            ) as process:
+                feeder = threading.Thread(
+                    target=feed_ciphertext,
+                    args=(ciphertext, process.stdin, payload_size, errors),
+                    daemon=True,
+                )
+                feeder.start()
+                stream_decrypted(process, destination, payload_size, feeder=feeder, errors=errors)
+            return
+        ciphertext.seek(0)
+        os.lseek(ciphertext.fileno(), 0, os.SEEK_SET)
+        with subprocess.Popen(
+            [
+                shutil.which("openssl") or "openssl",
+                "enc",
+                "-d",
+                "-aes-256-cbc",
+                "-pbkdf2",
+                "-iter",
+                "200000",
+                "-pass",
+                "env:BACKUP_ENCRYPTION_KEY",
+            ],
+            stdin=ciphertext,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env={"PATH": os.environ["PATH"], "BACKUP_ENCRYPTION_KEY": key},
+        ) as process:
+            stream_decrypted(process, destination, info.st_size)
 
 
 def snapshot_key(context, source_env):
@@ -121,7 +211,7 @@ def verify_checksums(work):
 
 def snapshot_metadata(work):
     metadata = read_json(work / "metadata.json")
-    if metadata.get("format") != SNAPSHOT_FORMAT or metadata.get("revision") != revision():
+    if metadata.get("format") not in SUPPORTED_SNAPSHOT_FORMATS or metadata.get("revision") != revision():
         raise ValueError("Для восстановления нужен чистый checkout ревизии приложения из снимка")
     if any(
         type(metadata.get(name)) is not int or not 0 <= metadata[name] <= MAX_SNAPSHOT_BYTES
