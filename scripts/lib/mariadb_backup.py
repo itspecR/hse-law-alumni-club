@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import json
 import os
 import pathlib
@@ -19,9 +21,65 @@ from mariadb_common import (
     sql,
 )
 
-SNAPSHOT_FORMAT = "club-mariadb-backup-v1"
+SNAPSHOT_FORMAT = "club-mariadb-backup-v2"
+LEGACY_SNAPSHOT_FORMAT = "club-mariadb-backup-v1"
+SUPPORTED_SNAPSHOT_FORMATS = frozenset((LEGACY_SNAPSHOT_FORMAT, SNAPSHOT_FORMAT))
 SNAPSHOT_FILES = ("database.sql.gz", "tables.json", "uploads.tar.gz", "files.json", "metadata.json", "checksums.json")
 ENCRYPTION_KEY = re.compile(r"[a-fA-F0-9]{64}")
+ENVELOPE_MAGIC = b"CLUBBKP2"
+ENVELOPE_SALT_BYTES = 16
+ENVELOPE_MAC_BYTES = 32
+ENVELOPE_CHUNK_BYTES = 64 * 1024
+
+
+def derive_envelope_keys(key, salt):
+    master = bytes.fromhex(key)
+    enc_pass = hmac.new(master, b"club-backup-v2-enc" + salt, hashlib.sha256).hexdigest()
+    mac_key = hmac.new(master, b"club-backup-v2-mac" + salt, hashlib.sha256).digest()
+    return enc_pass, mac_key
+
+
+def encrypt_snapshot(source, destination, key):
+    salt = secrets.token_bytes(ENVELOPE_SALT_BYTES)
+    enc_pass, mac_key = derive_envelope_keys(key, salt)
+    header = ENVELOPE_MAGIC + salt
+    authenticator = hmac.new(mac_key, header, hashlib.sha256)
+    descriptor = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(descriptor, "wb") as output_file:
+            output_file.write(header)
+            with subprocess.Popen(
+                [
+                    shutil.which("openssl") or "openssl",
+                    "enc",
+                    "-aes-256-cbc",
+                    "-pbkdf2",
+                    "-iter",
+                    "200000",
+                    "-pass",
+                    "env:BACKUP_ENCRYPTION_KEY",
+                    "-in",
+                    str(source),
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                env={"PATH": os.environ["PATH"], "BACKUP_ENCRYPTION_KEY": enc_pass},
+            ) as process:
+                try:
+                    while chunk := process.stdout.read(ENVELOPE_CHUNK_BYTES):
+                        authenticator.update(chunk)
+                        output_file.write(chunk)
+                    if process.wait() != 0:
+                        raise ValueError("Не удалось зашифровать снимок")
+                except BaseException:
+                    process.kill()
+                    raise
+                finally:
+                    process.stdout.close()
+            output_file.write(authenticator.digest())
+    except BaseException:
+        destination.unlink(missing_ok=True)
+        raise
 
 
 def backup(context, resume=True):
@@ -127,26 +185,8 @@ def backup(context, resume=True):
                 + ".tar.gz.enc"
             )
             partial = final.with_suffix(".partial")
-            descriptor = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-            os.close(descriptor)
             try:
-                run(
-                    [
-                        "openssl",
-                        "enc",
-                        "-aes-256-cbc",
-                        "-pbkdf2",
-                        "-iter",
-                        "200000",
-                        "-pass",
-                        "env:BACKUP_ENCRYPTION_KEY",
-                        "-in",
-                        str(archive_path),
-                        "-out",
-                        str(partial),
-                    ],
-                    env={"PATH": os.environ["PATH"], "BACKUP_ENCRYPTION_KEY": key},
-                )
+                encrypt_snapshot(archive_path, partial, key)
                 os.replace(partial, final)
             finally:
                 partial.unlink(missing_ok=True)
