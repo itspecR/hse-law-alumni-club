@@ -35,9 +35,9 @@
 {% endfor %}
 <link rel="stylesheet" href="{{ base }}fonts/fonts.css?v={{ asset_version }}">
 <link rel="stylesheet" href="{{ base }}assets/site.css?v={{ asset_version }}">
-{% if live.veiled %}<script src="{{ base }}assets/boot.js?v={{ asset_version }}">
+<script src="{{ base }}assets/boot.js?v={{ asset_version }}">
 </script>
-{% endif %}<script type="module" src="{{ base }}assets/site.js?v={{ asset_version }}">
+<script type="module" src="{{ base }}assets/site.js?v={{ asset_version }}">
 </script>
 </head>
 <body data-base="{{ base }}" data-offline-reading="{{ 'true' if offline_reading else 'false' }}" data-mini-enabled="{{ 'true' if mini_enabled else 'false' }}">
