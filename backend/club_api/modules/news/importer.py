@@ -118,12 +118,16 @@ async def save_image(state, pacer, url, saved):
     return file["id"]
 
 
+MAX_ARTICLE_IMAGES = 12
+
+
 async def render_body(state, pacer, blocks, saved):
-    parts = []
+    parts, images_saved = [], 0
     for block in blocks:
         if isinstance(block, str):
             parts.append(block)
-        elif id := await save_image(state, pacer, block[1], saved):
+        elif images_saved < MAX_ARTICLE_IMAGES and (id := await save_image(state, pacer, block[1], saved)):
+            images_saved += 1
             parts.append(f"![{escape(block[2])}]({id})")
     return "\n\n".join(parts)
 

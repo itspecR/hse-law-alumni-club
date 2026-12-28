@@ -38,10 +38,12 @@ import club_api.modules.portfolio.transfers as portfolio_transfers
 import club_api.modules.support.routes as support_routes
 import club_api.modules.telegram.routes as telegram_routes
 from club_api.core.api import build_api
-from club_api.core.views import endpoint, not_found
+from club_api.core.views import bad_request, endpoint, not_found, server_error
 from club_api.observability import endpoints
 
+handler400 = bad_request
 handler404 = not_found
+handler500 = server_error
 
 routes = (
     [

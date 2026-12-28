@@ -146,11 +146,12 @@ def require_space(metadata, uploads):
 
 
 def load_database(work, database):
-    with subprocess.Popen(
-        [shutil.which("gzip"), "-dc", str(work / "database.sql.gz")], stdout=subprocess.PIPE
-    ) as source:
+    gzip_binary = shutil.which("gzip")
+    if not gzip_binary:
+        raise ValueError("Не найдена утилита gzip")
+    with subprocess.Popen([gzip_binary, "-dc", str(work / "database.sql.gz")], stdout=subprocess.PIPE) as source:
         try:
-            run(["mariadb", "--protocol=socket", database], stdin=source.stdout, stderr=subprocess.DEVNULL)
+            run(["mariadb", "--sandbox", "--protocol=socket", database], stdin=source.stdout, stderr=subprocess.DEVNULL)
         finally:
             source.stdout.close()
         if source.wait() != 0:
@@ -206,6 +207,8 @@ def restore(context, snapshot, target):
     target = Context(target)
     uploads = isolated_uploads(context, target)
     key = context.values.get("BACKUP_ENCRYPTION_KEY", "")
+    if not ENCRYPTION_KEY.fullmatch(key):
+        raise ValueError("В BACKUP_ENCRYPTION_KEY нужен ключ шифрования копий")
     with target.lock(), tempfile.TemporaryDirectory(prefix=".restore-", dir=context.backups) as temporary:
         work = pathlib.Path(temporary)
         fill(work, open_snapshot(snapshot, work, key), target, uploads)

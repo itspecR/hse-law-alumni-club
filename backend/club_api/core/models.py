@@ -47,6 +47,8 @@ def web_url(value):
 
 def club_moment(value):
     moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if not 1900 <= moment.year <= 2100:
+        raise ValueError("Некорректная дата")
     return value if moment.tzinfo else moment.replace(tzinfo=CLUB_TIMEZONE).isoformat()
 
 
@@ -54,7 +56,7 @@ def guid(value):
     try:
         if not isinstance(value, str) or len(value) != 36 or str(UUID(value)) != value.lower():
             raise ValueError
-        return value
+        return value.lower()
     except ValueError, AttributeError:
         raise ApiError(400, "Некорректный идентификатор.") from None
 

@@ -95,6 +95,11 @@ class Settings(BaseSettings):
     MAIL_OUTBOX_MAX_ATTEMPTS: int = Field(default=8, ge=1, le=50)
     RATE_LIMIT_MAX: int = Field(default=1000, gt=0)
 
+    @field_validator("PUBLIC_URL")
+    @classmethod
+    def public_url_clean(cls, value):
+        return value.strip().rstrip("/")
+
     @field_validator("BIFIT_API_URL")
     @classmethod
     def bifit_url(cls, value):

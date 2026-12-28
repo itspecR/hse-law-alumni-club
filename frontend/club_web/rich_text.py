@@ -1,3 +1,6 @@
+import html
+import re
+
 import nh3
 from markdown_it import MarkdownIt
 from markupsafe import Markup
@@ -8,7 +11,7 @@ TAGS = {"p", "br", "strong", "em", "a", "ul", "ol", "li", "h2", "h3", "h4", "blo
 ATTRIBUTES = {"a": {"href"}, "img": {"src", "alt"}}
 URL_SCHEMES = {"http", "https", "mailto"}
 FIRST_HEADING, LAST_HEADING = 2, 4
-MEDIA_PREFIX = "/api/media/"
+MEDIA_PATH = re.compile(r"^/api/media/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
 PARSER = MarkdownIt("commonmark", {"breaks": True, "html": False}).disable(
     ["code", "fence", "html_block", "backticks", "html_inline"]
 )
@@ -20,7 +23,7 @@ def heading_tag(tag):
 
 def own_image(token):
     source = media(token.attrGet("src") or "")
-    if not source.startswith(MEDIA_PREFIX):
+    if not MEDIA_PATH.fullmatch(source):
         return False
     token.attrSet("src", source)
     return True
@@ -40,7 +43,7 @@ def rendered(value):
 
 
 def plain_text(value):
-    return Markup(" ".join(nh3.clean(rendered(value), tags=set()).split())) if value else Markup("")
+    return html.unescape(" ".join(nh3.clean(rendered(value), tags=set()).split())) if value else ""
 
 
 def rich_text(value):

@@ -15,6 +15,6 @@ if ! command -v python3 >/dev/null; then
   apt-get update
   apt-get install -y --no-install-recommends python3
 fi
-exec 8>/run/lock/club-install.lock
+exec 8>/run/club-install.lock
 flock -n 8 || { echo 'Другая установка уже выполняется' >&2; exit 1; }
 exec python3 "$repo/scripts/lib/install-config.py" "$@"

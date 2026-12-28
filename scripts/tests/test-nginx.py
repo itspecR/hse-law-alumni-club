@@ -182,8 +182,17 @@ def main():
             assert status == 308 and headers["Location"] == "https://localhost/news?page=2"
             assert headers["Strict-Transport-Security"]
             assert request("/news", headers={"Host": "127.0.0.1"})[0] == 200
+            plain = http.client.HTTPConnection("localhost", int(port), timeout=5)
+            try:
+                plain.request("GET", "/news?x=1", headers={"Host": "evil.example"})
+                plain_resp = plain.getresponse()
+                assert plain_resp.status == 308 and plain_resp.headers["Location"] == "https://localhost/news?x=1"
+            finally:
+                plain.close()
             statuses = [request("/api/auth/admin-login", b"{}")[0] for _ in range(15)]
             assert 200 in statuses and 429 in statuses
+            code_statuses = [request("/api/auth/admin-code", b"{}")[0] for _ in range(15)]
+            assert 429 in code_statuses
             print(
                 "nginx: TLS, прокси, защита заголовков IP, CSP, сжатие статики, переход с www, "
                 "лимиты тела и входа проверены"

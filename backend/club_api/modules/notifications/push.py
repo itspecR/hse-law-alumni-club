@@ -20,6 +20,19 @@ from club_api.observability.audit import audit
 
 ROUTE_LIMITS = {"/me/push/subscribe": 10}
 logger = logging.getLogger("club.push")
+NAT64_PREFIX = ipaddress.ip_network("64:ff9b::/96")
+MAX_PUSH_RESPONSE_BYTES = 65536
+MAX_SUBSCRIPTIONS_PER_ALUMNI = 10
+
+
+def public_ip(address):
+    return (
+        address.is_global
+        and not address.is_multicast
+        and not address.is_reserved
+        and not address.is_unspecified
+        and not (address.version == 6 and address in NAT64_PREFIX)
+    )
 
 
 class PublicResolver(aiohttp.abc.AbstractResolver):
@@ -28,12 +41,27 @@ class PublicResolver(aiohttp.abc.AbstractResolver):
 
     async def resolve(self, host, port=0, family=socket.AF_INET):
         addresses = await self.resolver.resolve(host, port, family)
-        if not addresses or any(not ipaddress.ip_address(row["host"]).is_global for row in addresses):
+        if not addresses or any(not public_ip(ipaddress.ip_address(row["host"])) for row in addresses):
             raise OSError("Адрес уведомлений недоступен")
         return addresses
 
     async def close(self):
         await self.resolver.close()
+
+
+class BoundedPushResponse:
+    def __init__(self, response):
+        self._response = response
+        self.status = response.status
+        self.headers = getattr(response, "headers", {})
+        self.reason = getattr(response, "reason", "")
+
+    async def text(self):
+        try:
+            data = await self._response.content.read(MAX_PUSH_RESPONSE_BYTES)
+            return data.decode("utf-8", errors="replace")
+        finally:
+            self._response.close()
 
 
 class PushSession:
@@ -42,9 +70,14 @@ class PushSession:
 
     async def post(self, endpoint, *, timeout, **params):
         EndpointBody.endpoint_valid(endpoint)
-        return await self.session.post(
-            endpoint, timeout=aiohttp.ClientTimeout(total=timeout), allow_redirects=False, **params
+        response = await self.session.post(
+            endpoint,
+            timeout=aiohttp.ClientTimeout(total=timeout),
+            allow_redirects=False,
+            auto_decompress=False,
+            **params,
         )
+        return BoundedPushResponse(response)
 
 
 class EndpointBody(Body):
@@ -54,9 +87,14 @@ class EndpointBody(Body):
     @classmethod
     def endpoint_valid(cls, value):
         url = urlsplit(value)
+        try:
+            port = url.port
+        except ValueError:
+            raise ValueError("Некорректный адрес уведомлений") from None
         if (
             url.scheme != "https"
             or not url.hostname
+            or port not in (None, 443)
             or url.username
             or url.password
             or (url.hostname == "localhost")
@@ -67,7 +105,7 @@ class EndpointBody(Body):
             address = ipaddress.ip_address(url.hostname)
         except ValueError:
             address = None
-        if address is not None and (not address.is_global):
+        if address is not None and not public_ip(address):
             raise ValueError("Некорректный адрес уведомлений")
         return value
 
@@ -142,6 +180,7 @@ async def subscribe(request: HttpRequest):
     state = request.services
     previous = None
     async with state.database.transaction() as connection:
+        await acquire_lock(connection, "push-alumni:" + alumni["id"])
         await acquire_lock(connection, "push:" + body.endpoint)
         rows = await state.store.read(
             "push_subs",
@@ -155,6 +194,16 @@ async def subscribe(request: HttpRequest):
             previous = rows[0]["alumni_id"]
             await state.store.update("push_subs", data, id=rows[0]["id"], connection=connection)
         else:
+            existing = await state.store.read(
+                "push_subs",
+                filters={"alumni_id": {"_eq": alumni["id"]}},
+                fields=("id",),
+                sort=("id",),
+                limit=MAX_SUBSCRIPTIONS_PER_ALUMNI,
+                connection=connection,
+            )
+            if len(existing) >= MAX_SUBSCRIPTIONS_PER_ALUMNI:
+                await state.store.delete("push_subs", id=existing[0]["id"], connection=connection)
             await state.store.create("push_subs", data, connection=connection)
     if previous and previous != alumni["id"]:
         await audit(request, "push.sub.reassign", actor="alumni:" + alumni["id"], subject="alumni:" + previous)

@@ -15,6 +15,7 @@ from club_api.modules.gamification.routes import verified_alumni
 from club_api.modules.members.education import accepts_upload
 from club_api.modules.members.mailing import mailing_consent
 from club_api.modules.members.service import anonymize
+from club_api.modules.notifications.mail import valid_recipient
 from club_api.observability.audit import audit
 
 ROUTE_LIMITS = {"/me/profile": 20, "/me/delete": 3}
@@ -46,6 +47,9 @@ class ProfileBody(Body):
     def contacts_limit(cls, value):
         if len(value) > 12:
             raise ValueError("Слишком много контактов")
+        email = value.get("email")
+        if email and not valid_recipient(email):
+            raise ValueError("Некорректная почта")
         return value
 
 

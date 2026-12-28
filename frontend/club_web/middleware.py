@@ -37,12 +37,14 @@ def cache_policy(request, response):
     static = request.path.startswith(("/assets/", "/fonts/"))
     if response.headers.get("X-Club-Offline") == "public":
         return "no-cache"
-    if static and response.status_code == 200 and request.GET.get("v") == published_version(PUBLIC) != "":
+    if response.status_code != 200:
+        return "no-store"
+    if static and request.GET.get("v") == published_version(PUBLIC) != "":
         return VERSIONED_ASSET
     if request.path == "/sw.js" or request.path.endswith((".js", ".css")):
         return "no-cache"
     if static and request.path.endswith(".woff2"):
         return FONT_ASSET
-    if static or (request.path in SITE_IMAGES and response.status_code == 200):
+    if static or request.path in SITE_IMAGES:
         return STATIC_ASSET
     return "no-store"

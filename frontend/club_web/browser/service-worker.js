@@ -131,7 +131,7 @@ self.addEventListener("fetch", (e) => {
           || fetch(e.request).then((res) => {
             if (res.ok) {
               const copy = res.clone();
-              e.waitUntil(caches.open(CACHE).then((c) => put(c, e.request, copy, MAX_ASSETS)).catch(() => {}));
+              e.waitUntil(caches.open(CACHE).then((c) => put(c, e.request, copy, MAX_ASSETS, PRECACHE)).catch(() => {}));
             }
             return res;
           }),
@@ -172,9 +172,17 @@ self.addEventListener("push", (e) => {
   }));
 });
 
+function safeNotificationUrl(raw) {
+  try {
+    const resolved = new URL(String(raw || ""), SCOPE);
+    if (resolved.origin === self.location.origin) return resolved.href;
+  } catch {}
+  return scoped("./");
+}
+
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || scoped("./");
+  const url = safeNotificationUrl(e.notification.data && e.notification.data.url);
   e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
     for (const c of list) {
       if ("focus" in c) { c.navigate(url); return c.focus(); }

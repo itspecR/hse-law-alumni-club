@@ -5,7 +5,6 @@ import re
 import shutil
 import stat
 import time
-import warnings
 from collections import OrderedDict
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -18,6 +17,9 @@ from club_api.core.errors import ApiError
 from club_api.core.models import guid
 from club_api.db.store import MEDIA_FIELDS, PERSONAL_MEDIA, UPLOAD_KIND, normalize
 
+MAX_IMAGE_PIXELS = 16_000_000
+Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
+PILLOW_FORMATS = ("JPEG", "PNG", "WEBP", "GIF", "AVIF")
 THUMBNAIL_WORKERS = 1
 BUSY_MESSAGE = "Сервер занят обработкой изображений. Попробуйте позже."
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -34,7 +36,12 @@ UPLOAD_TYPES = {
 }
 PDF_TYPE = "application/pdf"
 PHOTO_TYPES = {name: UPLOAD_TYPES[name] for name in ("image/jpeg", "image/png", "image/webp")}
-KIND_TYPES = {"avatar": PHOTO_TYPES, "education": {**PHOTO_TYPES, PDF_TYPE: "pdf"}}
+KIND_TYPES = {
+    "avatar": PHOTO_TYPES,
+    "education": {**PHOTO_TYPES, PDF_TYPE: "pdf"},
+    "news": PHOTO_TYPES,
+    "dpo": PHOTO_TYPES,
+}
 STREAM_TYPES = {"image": IMAGE_TYPES, "document": frozenset(KIND_TYPES["education"])}
 PERSONAL_KINDS = tuple(PERSONAL_MEDIA)
 PERSONAL_FIELDS = tuple(field for field, _ in PERSONAL_MEDIA.values())
@@ -128,20 +135,18 @@ def render_thumbnail(data):
     if sniff_media(data[:512]) not in IMAGE_TYPES:
         raise ApiError(415, "Не удалось прочитать изображение.")
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(io.BytesIO(data)) as original:
-                if original.width * original.height > 16000000:
-                    raise ValueError
-                original.seek(0)
-                oriented = ImageOps.exif_transpose(original)
-                oriented.thumbnail((256, 256), Image.Resampling.LANCZOS)
-                mode = "RGBA" if "A" in oriented.getbands() else "RGB"
-                clean = Image.new(mode, oriented.size)
-                clean.paste(oriented.convert(mode))
-                output = io.BytesIO()
-                clean.save(output, format="PNG")
-                return output.getvalue()
+        with Image.open(io.BytesIO(data), formats=PILLOW_FORMATS) as original:
+            if original.width * original.height > MAX_IMAGE_PIXELS:
+                raise ValueError
+            original.seek(0)
+            oriented = ImageOps.exif_transpose(original)
+            oriented.thumbnail((256, 256), Image.Resampling.LANCZOS)
+            mode = "RGBA" if "A" in oriented.getbands() else "RGB"
+            clean = Image.new(mode, oriented.size)
+            clean.paste(oriented.convert(mode))
+            output = io.BytesIO()
+            clean.save(output, format="PNG")
+            return output.getvalue()
     except ApiError:
         raise
     except Exception:
@@ -255,11 +260,11 @@ class Media:
             accepted = KIND_TYPES.get(kind, UPLOAD_TYPES)
             if detected not in accepted:
                 raise ApiError(415, "Поддерживаются JPEG, PNG, WebP, MP3, WAV, OGG и M4A.")
-            if kind == "avatar":
-                await self.thumbnail(temporary.name)
             disk_name = id + "." + accepted[detected]
             final = directory / disk_name
             await asyncio.to_thread(os.rename, temporary, final)
+            if kind == "avatar":
+                await self.thumbnail(final.name)
             download = (
                 "".join(
                     char for char in Path(filename.replace("\\", "/")).name if ord(char) >= 32 and ord(char) != 127

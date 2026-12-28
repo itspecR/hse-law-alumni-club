@@ -50,13 +50,13 @@ EVENT_FIELDS = (
 
 
 class EventBody(Body):
-    title: str = Field(min_length=3)
+    title: str = Field(min_length=3, max_length=255)
     slug: ReadableAddress = None
-    description: str | None = None
-    starts_at: str = Field(min_length=4)
-    location: str | None = None
-    cover: str | None = Field(default=None, max_length=500)
-    reg_url: str | None = Field(default=None, max_length=500)
+    description: str | None = Field(default=None, max_length=50000)
+    starts_at: str = Field(min_length=4, max_length=64)
+    location: str | None = Field(default=None, max_length=255)
+    cover: str | None = Field(default=None, max_length=255)
+    reg_url: str | None = Field(default=None, max_length=255)
     format: Literal["offline", "online"] = "offline"
     points: int = Field(default=60, ge=0, le=500)
     status: Literal["draft", "published", "done", "canceled"] = "published"

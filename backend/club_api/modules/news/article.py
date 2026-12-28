@@ -79,10 +79,12 @@ def inline_nodes(nodes, base):
 
 
 def wrapped(node, raw, base):
-    match = re.fullmatch(r"(\s*)(.*?)(\s*)", raw, re.S)
-    before, text, after = match.groups()
-    if not text:
+    stripped = raw.lstrip()
+    if not stripped:
         return raw
+    before = raw[: len(raw) - len(stripped)]
+    text = stripped.rstrip()
+    after = stripped[len(text) :]
     if node.name in MARKS:
         return before + MARKS[node.name] + text + MARKS[node.name] + after
     if node.name == "a":

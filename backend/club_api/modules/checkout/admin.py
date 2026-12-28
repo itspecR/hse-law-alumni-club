@@ -73,7 +73,9 @@ def csv_text(rows):
         values = []
         for value in row:
             text = "" if value is None else str(value)
-            if text.startswith(("=", "+", "-", "@", "\t", "\r")):
+            if text.startswith(("=", "+", "-", "@", "\t", "\r", "\n")) or text.lstrip().startswith(
+                ("=", "+", "-", "@")
+            ):
                 text = "'" + text
             values.append(text)
         writer.writerow(values)

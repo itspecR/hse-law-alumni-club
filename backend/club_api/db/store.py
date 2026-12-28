@@ -22,8 +22,10 @@ PERSONAL_MEDIA = {
 }
 MEDIA_FIELDS = {
     "alumni": tuple(field for field, _ in PERSONAL_MEDIA.values()),
+    "club_campaigns": ("cover", "about", "goal_text", "feature_text", "steps", "faq", "note"),
     "events": ("cover", "description"),
     "news": ("cover", "body"),
+    "pages": ("body",),
     "podcasts": ("cover", "audio_url", "description"),
     "products": ("images", "description"),
     "programs": ("cover", "teachers", "modules", "description", "results", "advantages", "audience"),
@@ -100,6 +102,21 @@ def check_filters(table, filters, depth=0):
         check_field(table, name)
         if not isinstance(condition, dict) or not all(valid_value(op, value) for op, value in condition.items()):
             raise invalid()
+
+
+def has_predicate(filters):
+    if not isinstance(filters, dict) or not filters:
+        return False
+    for name, condition in filters.items():
+        if name == "_and":
+            if any(has_predicate(part) for part in condition):
+                return True
+        elif name == "_or":
+            if condition and all(has_predicate(part) for part in condition):
+                return True
+        elif condition:
+            return True
+    return False
 
 
 def check_fields(table, fields=None):
@@ -247,6 +264,8 @@ class Store:
         for name in sort:
             check_field(table, name.removeprefix("-"))
         if page is not None:
+            if type(page) is not int or page < 1:
+                raise invalid()
             offset = (page - 1) * (0 if limit == -1 else limit)
         if type(limit) is not int or limit < -1 or type(offset) is not int or offset < 0:
             raise invalid()
@@ -326,7 +345,12 @@ class Store:
             raise invalid()
         for key in data:
             check_field(table, key)
-        check_filters(table, {"id": {"_eq": id}} if id is not None else filters)
+        target_filters = {"id": {"_eq": id}} if id is not None else filters
+        if not has_predicate(target_filters):
+            raise invalid()
+        where = condition(table, target_filters)
+        if not where:
+            raise invalid()
         if connection is None:
             async with self.database.transaction() as conn:
                 return await self.update(table, data, id=id, filters=filters, connection=conn)
@@ -337,8 +361,8 @@ class Store:
         def update_rows():
             model = model_for(table)
             mapping = attributes(model)
-            query = model.objects.filter(condition(table, {"id": {"_eq": id}} if id is not None else filters))
-            ids = list(query.select_for_update().values_list("pk", flat=True))
+            query = model.objects.filter(where)
+            ids = list(query.order_by("pk").select_for_update().values_list("pk", flat=True))
             query = model.objects.filter(pk__in=ids)
             query.update(**{mapping[key]: value for key, value in data.items()})
             rows = normalize(records(table, query))
@@ -352,17 +376,16 @@ class Store:
         columns(table)
         if table.startswith("directus_") or (id is None and (not isinstance(filters, dict) or not filters)):
             raise invalid()
-        check_filters(table, {"id": {"_eq": id}} if id is not None else filters)
+        target_filters = {"id": {"_eq": id}} if id is not None else filters
+        if not has_predicate(target_filters):
+            raise invalid()
+        where = condition(table, target_filters)
+        if not where:
+            raise invalid()
         if connection is None:
             async with self.database.transaction() as conn:
                 return await self.delete(table, id=id, filters=filters, connection=conn)
-        await connection.run(
-            lambda: (
-                model_for(table)
-                .objects.filter(condition(table, {"id": {"_eq": id}} if id is not None else filters))
-                .delete()
-            )
-        )
+        await connection.run(lambda: model_for(table).objects.filter(where).delete())
 
     async def aggregate(self, table, *, filters=None, group=(), sum_field=None):
         check_filters(table, filters)

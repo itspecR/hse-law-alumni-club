@@ -5,6 +5,7 @@ from uuid import UUID
 from django.http import HttpRequest
 
 from club_api.core.errors import ApiError
+from club_api.core.models import guid
 from club_api.core.schemas import Body
 from club_api.core.views import api_view, parse_body, parse_uuid
 from club_api.db.queries import acquire_lock
@@ -152,21 +153,23 @@ async def friend(request: HttpRequest):
     me = await verified_alumni(request)
     body = parse_body(request, FriendBody)
     try:
-        UUID(body.alumni_id)
-    except ValueError as error:
+        target_id = guid(body.alumni_id)
+    except ApiError as error:
         raise ApiError(400, ALUMNI_NOT_FOUND) from error
-    if body.alumni_id == me["id"]:
+    if target_id == me["id"]:
         raise ApiError(400, "Нельзя добавить в друзья себя.")
     state = request.services
-    target = await state.store.one("alumni", body.alumni_id, fields=("verification_status",))
-    if target["verification_status"] != "verified":
+    rows = await state.store.read(
+        "alumni", filters={"id": {"_eq": target_id}}, fields=("verification_status",), limit=1
+    )
+    if not rows or rows[0]["verification_status"] != "verified":
         raise ApiError(404, ALUMNI_NOT_FOUND)
     async with state.database.transaction() as connection:
-        key = "friends:" + ":".join(sorted((me["id"], body.alumni_id)))
+        key = "friends:" + ":".join(sorted((me["id"], target_id)))
         await acquire_lock(connection, key)
         links = await state.store.read(
             "alumni_friends",
-            filters=pair_filter(me["id"], body.alumni_id),
+            filters=pair_filter(me["id"], target_id),
             fields=("id", "alumni_id", "status"),
             limit=-1,
             connection=connection,
@@ -174,7 +177,7 @@ async def friend(request: HttpRequest):
         if any(link["status"] == "accepted" for link in links):
             return {"status": "accepted"}
         incoming = next(
-            (link for link in links if link["status"] == "pending" and link["alumni_id"] == body.alumni_id), None
+            (link for link in links if link["status"] == "pending" and link["alumni_id"] == target_id), None
         )
         if incoming:
             await state.store.update("alumni_friends", {"status": "accepted"}, id=incoming["id"], connection=connection)
@@ -184,12 +187,12 @@ async def friend(request: HttpRequest):
         else:
             await state.store.create(
                 "alumni_friends",
-                {"alumni_id": me["id"], "friend_id": body.alumni_id, "status": "pending"},
+                {"alumni_id": me["id"], "friend_id": target_id, "status": "pending"},
                 connection=connection,
             )
             status = "pending"
     await state.push.to_alumni(
-        body.alumni_id,
+        target_id,
         {
             "title": "Приглашение в друзья принято" if status == "accepted" else "Приглашение в друзья",
             "body": (me["fio"] or "Выпускник")

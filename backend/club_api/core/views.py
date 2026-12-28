@@ -37,7 +37,7 @@ def json_body(request):
         if request.content_type != "application/json":
             raise ValueError
         return json.loads(request.body)
-    except ValueError, UnicodeError:
+    except ValueError, UnicodeError, RecursionError:
         raise ApiError(400, INVALID_FORM) from None
 
 
@@ -90,7 +90,8 @@ def api_view(function=None, *, body=None, permission=None):
             return JsonResponse({"error": "Некорректный запрос."}, status=400)
         except DatabaseError as error:
             request.background_tasks.clear()
-            code = error.args[0] if error.args else "connection"
+            raw_code = error.args[0] if error.args else None
+            code = raw_code if isinstance(raw_code, int) else "connection"
             logger.error("Ошибка запроса к базе данных: %s", code)
             if code in (DUPLICATE_ENTRY, *FOREIGN_KEY_ERRORS):
                 message = (
@@ -130,3 +131,11 @@ def endpoint(methods):
 
 def not_found(request, exception=None):
     return JsonResponse({"error": "Страница не найдена."}, status=404)
+
+
+def bad_request(request, exception=None):
+    return JsonResponse({"error": "Некорректный запрос."}, status=400)
+
+
+def server_error(request):
+    return JsonResponse({"error": "Внутренняя ошибка."}, status=500)

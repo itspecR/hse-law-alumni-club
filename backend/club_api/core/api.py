@@ -3,11 +3,11 @@ import re
 
 from django.http import HttpRequest, JsonResponse
 from ninja import NinjaAPI
-from ninja.errors import ValidationError
+from ninja.errors import HttpError, ValidationError
 from ninja.parser import Parser
 
 from club_api.core.errors import ApiError
-from club_api.core.views import invalid_form, json_body
+from club_api.core.views import INVALID_FORM, invalid_form, json_body
 
 
 class JsonParser(Parser):
@@ -45,6 +45,13 @@ def build_api(routes):
     api.add_exception_handler(ApiError, lambda request, error: JsonResponse(error.payload(), status=error.status))
     api.add_exception_handler(
         ValidationError, lambda request, error: JsonResponse(invalid_form(error.errors).payload(), status=400)
+    )
+    api.add_exception_handler(
+        HttpError,
+        lambda request, error: JsonResponse(
+            {"error": INVALID_FORM if error.status_code == 400 else "Не удалось выполнить запрос."},
+            status=error.status_code,
+        ),
     )
     for route in routes:
         pattern = re.sub(r"<str:(\w+)>", r"{\1}", str(route.pattern))

@@ -94,6 +94,16 @@ def usable(row, now):
     )
 
 
+async def verify_code(connection, secret, user_id, purpose, code, now):
+    row = await stored(connection, user_id, purpose)
+    if not usable(row, now):
+        return False
+    if hmac.compare_digest(row["code_hash"], code_hash(secret, user_id, purpose, clean_code(code))):
+        return True
+    await connection.execute("UPDATE club_email_codes SET attempts=attempts+1 WHERE id=%s", (row["id"],))
+    return False
+
+
 async def accept_code(connection, secret, user_id, purpose, code, now):
     row = await stored(connection, user_id, purpose)
     if not usable(row, now):

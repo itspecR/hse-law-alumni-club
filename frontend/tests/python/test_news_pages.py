@@ -107,11 +107,10 @@ def test_rich_text_renders_safe_formatting(source, expected):
 
 
 def test_plain_text_keeps_words_without_markup():
-    assert (
-        str(plain_text("## Тема\n\n**Жирный** текст\n- пункт <b>x</b>"))
-        == "Тема Жирный текст пункт &lt;b&gt;x&lt;/b&gt;"
-    )
-    assert str(plain_text(None)) == ""
+    result = plain_text('## Тема\n\n**Жирный** текст\n- пункт <b>x</b> "цитата"')
+    assert type(result) is str
+    assert result == 'Тема Жирный текст пункт <b>x</b> "цитата"'
+    assert plain_text(None) == ""
 
 
 def test_rich_text_drops_foreign_images_and_empty_text():

@@ -10,12 +10,13 @@ logger = logging.getLogger("club.http")
 JSON_BODY_LIMIT = 256 * 1024
 UPLOAD_BODY_LIMIT = 129 * 1024 * 1024
 AVATAR_BODY_LIMIT = 4 * 1024 * 1024
+EDUCATION_BODY_LIMIT = 11 * 1024 * 1024
 UNCACHED_PATHS = ("/ready", "/portfolio/challenge")
 HEADERS = {
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
     "strict-transport-security": "max-age=15552000; includeSubDomains",
     "x-content-type-options": "nosniff",
-    "x-frame-options": "SAMEORIGIN",
+    "x-frame-options": "DENY",
     "referrer-policy": "no-referrer",
     "cross-origin-opener-policy": "same-origin",
     "x-dns-prefetch-control": "off",
@@ -26,27 +27,55 @@ HEADERS = {
 
 
 UNLIMITED_PATHS = ("/health", "/ready")
-UNCACHED_PREFIXES = ("/me", "/admin", "/auth", "/podcasts", "/orders", "/support")
+UNCACHED_PREFIXES = (
+    "/me",
+    "/admin",
+    "/auth",
+    "/podcasts",
+    "/orders",
+    "/support",
+    "/cart",
+    "/transfers",
+    "/donations",
+    "/payments",
+)
 DEFAULT_WINDOW_SECONDS = 60
 TOO_MANY = "Слишком много запросов. Попробуйте позже."
 TOO_LARGE = "Запрос слишком большой."
+REDACT_TRANSFER = re.compile(r"^/transfers/[^/]+$")
+
+
+def safe_log_path(path):
+    return "/transfers/<redacted>" if REDACT_TRANSFER.match(path) else path
 
 
 def secured_headers(path, headers):
-    secured = dict(headers)
+    result = [(key, value) for key, value in headers]
+    uncached = path.startswith(UNCACHED_PREFIXES) or path in UNCACHED_PATHS
+    has_no_store = any(key.lower() == b"cache-control" and b"no-store" in value.lower() for key, value in result)
+    if uncached and not has_no_store:
+        result = [(key, value) for key, value in result if key.lower() != b"cache-control"]
+    present = {key.lower() for key, _ in result}
     for key, value in HEADERS.items():
-        secured.setdefault(key.encode(), value.encode())
-    if path.startswith(UNCACHED_PREFIXES) or path in UNCACHED_PATHS:
-        secured[b"cache-control"] = b"no-store"
-    return list(secured.items())
+        encoded = key.encode()
+        if encoded not in present:
+            result.append((encoded, value.encode()))
+    if uncached and not has_no_store:
+        result.append((b"cache-control", b"no-store"))
+    return result
 
 
-def route_expression(pattern, method):
-    if isinstance(pattern, tuple):
-        if pattern[0] != method:
-            return None
-        pattern = pattern[1]
-    return pattern, re.sub(r"\\\{[^}]+\\\}", "[^/]+", re.escape(pattern))
+def compile_limits(route_limits):
+    exact, patterns = {}, []
+    for pattern, policy in route_limits.items():
+        method, raw = pattern if isinstance(pattern, tuple) else (None, pattern)
+        limit = policy if isinstance(policy, tuple) else (policy, DEFAULT_WINDOW_SECONDS)
+        if "{" not in raw:
+            exact[(method, raw)] = (raw, limit)
+        else:
+            regex = re.compile(re.sub(r"\\\{[^}]+\\\}", "[^/]+", re.escape(raw)))
+            patterns.append((method, raw, regex, limit))
+    return exact, patterns
 
 
 def body_limit(method, path):
@@ -54,7 +83,16 @@ def body_limit(method, path):
         return UPLOAD_BODY_LIMIT
     if method == "POST" and path == "/me/avatar":
         return AVATAR_BODY_LIMIT
+    if method == "POST" and path == "/me/education-document":
+        return EDUCATION_BODY_LIMIT
     return JSON_BODY_LIMIT
+
+
+def upload_auth_missing(path, headers):
+    auth = headers.get("authorization", "")
+    if auth.lower().startswith("bearer ") and auth[7:].strip():
+        return None
+    return "Требуется вход администратора." if path.startswith("/admin/") else "Войдите в кабинет."
 
 
 def declared_size(headers):
@@ -134,19 +172,28 @@ class Exchange:
 class SecurityMiddleware:
     def __init__(self, app, settings, route_limits):
         self.app, self.settings, self.route_limits = app, settings, route_limits
+        self.exact_limits, self.pattern_limits = compile_limits(route_limits)
         self.limits = RateLimits()
+
+    def route_policy(self, method, path):
+        if entry := self.exact_limits.get((method, path)) or self.exact_limits.get((None, path)):
+            return entry
+        for allowed_method, raw, regex, limit in self.pattern_limits:
+            if (allowed_method is None or allowed_method == method) and regex.fullmatch(path):
+                return raw, limit
+        return None
 
     def limited(self, ip, method, path):
         if path in UNLIMITED_PATHS:
             return False
         if not self.limits.check((ip, "global"), self.settings.RATE_LIMIT_MAX):
             return True
-        for pattern, policy in self.route_limits.items():
-            route = route_expression(pattern, method)
-            if route and re.fullmatch(route[1], path):
-                maximum, window = policy if isinstance(policy, tuple) else (policy, DEFAULT_WINDOW_SECONDS)
-                return not self.limits.check((ip, method, route[0]), maximum, window)
-        return False
+        effective = "GET" if method == "HEAD" else method
+        matched = self.route_policy(effective, path)
+        if not matched:
+            return False
+        raw, (maximum, window) = matched
+        return not self.limits.check((ip, effective, raw), maximum, window)
 
     async def receiver(self, receive, request, exchange):
         maximum = body_limit(request.method, request.path)
@@ -158,6 +205,9 @@ class SecurityMiddleware:
             await exchange.error(413, TOO_LARGE)
             return None
         if maximum != JSON_BODY_LIMIT:
+            if missing := upload_auth_missing(request.path, request.headers):
+                await exchange.error(401, missing)
+                return None
             return bounded(receive, maximum)
         try:
             return await buffered(receive, maximum)
@@ -166,8 +216,12 @@ class SecurityMiddleware:
             return None
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http":
+        if scope["type"] == "lifespan":
             return await self.app(scope, receive, send)
+        if scope["type"] != "http":
+            if scope["type"] == "websocket":
+                await send({"type": "websocket.close", "code": 1008})
+            return None
         path, method = scope["path"], scope["method"]
         request = SimpleNamespace(
             META={"REMOTE_ADDR": scope.get("client", ("", 0))[0]},
@@ -198,4 +252,6 @@ class SecurityMiddleware:
                 raise RuntimeError("Ошибка после начала ответа") from None
             await exchange.error(500, "Внутренняя ошибка.")
         finally:
-            logger.info("%s %s %s", method, path, exchange.status if exchange.started else "disconnected")
+            logger.info(
+                "%s %s %s", method, safe_log_path(path), exchange.status if exchange.started else "disconnected"
+            )

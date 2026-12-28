@@ -14,7 +14,10 @@ usage() {
 
 run_as_root() {
   [[ "$(id -u)" = 0 ]] && return
-  exec sudo env ${ENV_FILE:+ENV_FILE="$ENV_FILE"} ${DEPLOY_COMMIT:+DEPLOY_COMMIT="$DEPLOY_COMMIT"} bash "$script" "$@"
+  local env_args=()
+  [[ -n "${ENV_FILE:-}" ]] && env_args+=("ENV_FILE=$ENV_FILE")
+  [[ -n "${DEPLOY_COMMIT:-}" ]] && env_args+=("DEPLOY_COMMIT=$DEPLOY_COMMIT")
+  exec sudo env "${env_args[@]}" bash "$script" "$@"
 }
 
 use_installed_config() {

@@ -6,7 +6,7 @@ from pydantic import Field, field_validator
 
 from club_api.core.errors import ApiError
 from club_api.core.names import PersonName
-from club_api.core.schemas import Body
+from club_api.core.schemas import SAFE_INTEGER_MAX, Body
 from club_api.core.security import client_ip
 from club_api.core.views import api_view, defer, parse_body
 from club_api.domain import MAX_INTERESTS
@@ -56,7 +56,7 @@ ROUTE_LIMITS = {
 
 
 class EmailBody(Body):
-    email: str = Field(max_length=200)
+    email: str = Field(max_length=128)
 
     @field_validator("email")
     @classmethod
@@ -70,7 +70,7 @@ class EmailBody(Body):
 
 
 class LoginBody(EmailBody):
-    password: str = Field(min_length=1)
+    password: str = Field(min_length=1, max_length=256)
 
 
 class RegisterBody(EmailBody):
@@ -79,11 +79,18 @@ class RegisterBody(EmailBody):
     cohort: str = Field(pattern="^(19|20)\\d{2}$")
     edu_level: Literal["бакалавриат", "магистратура", "специалитет", "аспирантура"]
     edu_program: str = Field(min_length=2, max_length=200)
-    interests: list[str] = Field(default_factory=list)
+    interests: list[str] = Field(default_factory=list, max_length=50)
     ref: str | None = Field(default=None, max_length=40)
     consent_pdn: Literal[True]
     consent_mailing: bool = False
     website: str = Field(default="", max_length=0)
+
+    @field_validator("interests")
+    @classmethod
+    def interests_clean(cls, value):
+        if any(len(item) > 100 for item in value):
+            raise ValueError("Слишком длинное название интереса")
+        return value
 
     @field_validator("consent_pdn", mode="before")
     @classmethod
@@ -203,7 +210,7 @@ async def login(request, body, scope):
             raise ApiError(
                 403, "Почта не подтверждена. Введите код из письма на странице подтверждения, проверьте и папку «Спам»."
             )
-        if status == "forbidden":
+        if status == "forbidden" and not (scope == "admin" and service.attempts.guarded(email)):
             raise ApiError(403, STAFF_ONLY if scope == "admin" else NOT_ALUMNI)
         raise ApiError(401, WRONG_CREDENTIALS)
     if scope == "admin":
@@ -261,11 +268,16 @@ async def admin_login(request: HttpRequest):
 async def admin_code(request: HttpRequest):
     body = parse_body(request, CodeBody)
     service = auth_service(request)
-    email = body.email.lower().strip()
+    email, ip = (body.email.lower().strip(), client_ip(request))
+    if service.attempts.locked(email, ip):
+        await audit(request, "admin.login.locked", actor="email:" + email)
+        raise ApiError(429, TOO_MANY_ATTEMPTS)
     user = await service.user(email=email, staff=True, active=True)
     if not user or not await service.staff_code(user["id"], body.code):
+        service.attempts.fail(email, ip)
         await audit(request, "admin.login.code_fail", actor="email:" + email)
         raise ApiError(400, CODE_INVALID)
+    service.attempts.success(email, ip)
     await audit(request, "admin.login.ok", actor="user:" + user["id"])
     return staff_session(service, user)
 
@@ -386,13 +398,14 @@ async def forgot(request: HttpRequest):
     service = auth_service(request)
     if not request.services.notifications.mail_enabled:
         raise ApiError(503, "Восстановление пароля временно недоступно. Напишите в поддержку.")
-    user = await service.user(email=body.email.lower().strip(), alumni=True)
+    email = body.email.lower().strip()
+    user = await service.user(email=email, alumni=True)
     if user and await service.profile(user["id"]):
         code = await service.send_code(user["id"], RESET_PURPOSE)
         if code:
-            await audit(request, "password.forgot", actor="email:" + body.email)
+            await audit(request, "password.forgot", actor="email:" + email)
             await request.services.notifications.send_email(
-                body.email,
+                user["email"],
                 club_subject("Код для восстановления пароля"),
                 reset_letter(code, service.settings.PUBLIC_URL),
             )
@@ -419,18 +432,23 @@ async def telegram_login(request: HttpRequest):
         raise ApiError(503, "Вход через Telegram временно недоступен.")
     user = validate_init_data(body.initData, token)
     if not user:
+        await audit(request, "telegram.login.fail", actor="telegram:invalid")
         raise ApiError(401, TELEGRAM_LOGIN_FAILED)
-    if type(user.get("id")) is not int or not 0 < user["id"] <= 9007199254740991:
+    if type(user.get("id")) is not int or not 0 < user["id"] <= SAFE_INTEGER_MAX:
+        await audit(request, "telegram.login.fail", actor="telegram:invalid")
         raise ApiError(401, TELEGRAM_LOGIN_FAILED)
     telegram_id = str(user["id"])
     rows = await service.store.read(
         "alumni", filters={"telegram_id": {"_eq": telegram_id}}, fields=ALUMNI_FIELDS_TELEGRAM, limit=1
     )
     if not rows:
+        await audit(request, "telegram.login.fail", actor="telegram:" + telegram_id)
         raise ApiError(404, "Telegram не подключен к профилю выпускника.")
     alumni = rows[0]
     if alumni["user_id"] and (not await service.user(id=alumni["user_id"], alumni=True, active=True)):
+        await audit(request, "telegram.login.fail", actor="alumni:" + alumni["id"])
         raise ApiError(403, "Вход в профиль закрыт. Обратитесь в поддержку.")
+    await audit(request, "telegram.login.ok", actor="alumni:" + alumni["id"])
     return {
         "token": service.session(alumni["id"], alumni["user_id"] or telegram_id, alumni["token_version"] or 0),
         "alumni": alumni_view(alumni),

@@ -159,7 +159,11 @@ def checked_chain(folder, trust):
 
 def swap(source, tls):
     for name in (CHAIN_NAME, KEY_NAME):
-        shutil.copyfile(source / name, tls / name)
+        target = tls / name
+        temporary = tls / (".tmp-" + name)
+        shutil.copyfile(source / name, temporary)
+        os.chmod(temporary, 0o640 if name == KEY_NAME else 0o644)
+        os.replace(temporary, target)
     protect_tls(tls)
 
 

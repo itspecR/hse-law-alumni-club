@@ -18,9 +18,9 @@
 {% set transfer = payment.transfer %}
 <section class="lux-tile give-transfer" aria-labelledby="pay-state">
 <h2 class="give-transfer__title" id="pay-state">Переведите {{ transfer.amount|rub }}</h2>
-<img class="give-transfer__qr" src="{{ transfer.qr_svg }}" width="240" height="240" alt="QR-код для оплаты заявки">
+{% if transfer.qr_svg and transfer.qr_svg.startswith('data:image/svg+xml') %}<img class="give-transfer__qr" src="{{ transfer.qr_svg }}" width="240" height="240" alt="QR-код для оплаты заявки">{% endif %}
 <p class="give-hint">Откройте приложение банка и&nbsp;отсканируйте код в&nbsp;разделе оплаты по&nbsp;QR-коду. Если страница открыта на&nbsp;телефоне, сохраните код или введите реквизиты вручную.</p>
-<a class="foc lux-btn lux-btn--ghost give-transfer__save" href="{{ transfer.qr_png }}" download="{{ payment.number }}.png">Сохранить QR-код</a>
+{% if transfer.qr_png and transfer.qr_png.startswith('data:image/png') %}<a class="foc lux-btn lux-btn--ghost give-transfer__save" href="{{ transfer.qr_png }}" download="{{ payment.number }}.png">Сохранить QR-код</a>{% endif %}
 <dl class="give-requisites">
 {% for item in transfer.payee %}<dt>{{ item.label }}</dt><dd>{{ item.value }}</dd>
 {% endfor %}<dt>Сумма</dt><dd>{{ transfer.amount|rub }}</dd>

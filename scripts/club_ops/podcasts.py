@@ -23,11 +23,18 @@ async def import_podcasts(office, manifest):
     episodes = TypeAdapter(list[Episode]).validate_python(json.loads(manifest.read_text(encoding="utf-8")))
     if not 1 <= len(episodes) <= 100:
         raise OperatorError("Манифест должен содержать 1–100 выпусков")
+    manifest_dir = manifest.parent.resolve()
     existing = await office.request("podcasts")
     for episode in episodes:
-        path = manifest.parent / episode.file
-        if not path.is_file() or path.stat().st_size > 128 * 1024 * 1024:
-            raise OperatorError("Аудиофайл отсутствует или превышает 128 MiB")
+        raw_path = manifest.parent / episode.file
+        path = raw_path.resolve()
+        if (
+            raw_path.is_symlink()
+            or not path.is_relative_to(manifest_dir)
+            or not path.is_file()
+            or path.stat().st_size > 128 * 1024 * 1024
+        ):
+            raise OperatorError("Аудиофайл отсутствует, выходит за каталог манифеста или превышает 128 MiB")
         with path.open("rb") as stream:
             media = await office.request(
                 "media", "POST", files={"file": (path.name, stream, "application/octet-stream")}

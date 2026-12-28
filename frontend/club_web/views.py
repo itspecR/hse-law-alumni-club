@@ -81,9 +81,12 @@ async def api_proxy(request, path):
             "range",
         )
     }
+    if forwarded := forwarded_headers(request).get("x-forwarded-for"):
+        outgoing["x-forwarded-for"] = forwarded
     try:
+        query_items = [(key, item) for key, values in request.GET.lists() for item in values]
         outgoing_request = request.services.client.build_request(
-            request.method, "/" + path.lstrip("/"), params=request.GET.dict(), headers=outgoing, content=request.body
+            request.method, "/" + path.lstrip("/"), params=query_items, headers=outgoing, content=request.body
         )
         response = await request.services.client.send(outgoing_request, stream=True)
     except httpx.HTTPError:
@@ -154,8 +157,11 @@ async def fragment(request, path):
 async def static_file(request, path, prefix=""):
     path = prefix + "/" + path if prefix else path
     root = PUBLIC.resolve()
-    file = (root / path).resolve()
-    if not file.is_relative_to(root) or not file.is_file():
+    try:
+        file = (root / path).resolve()
+        if not file.is_relative_to(root) or not file.is_file():
+            return HttpResponse(status=404)
+    except ValueError, OSError:
         return HttpResponse(status=404)
 
     body = await asyncio.to_thread(file.read_bytes)

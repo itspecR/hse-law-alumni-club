@@ -18,7 +18,7 @@ install_docker_ce() {
     exit 1
   fi
   install -m 0755 -d /etc/apt/keyrings
-  curl --fail --silent --show-error --location https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  curl --fail --silent --show-error --proto '=https' --tlsv1.2 --location https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
   chmod 0644 /etc/apt/keyrings/docker.asc
   source_file="$(mktemp)"
   trap 'rm -f "$source_file"' EXIT

@@ -47,10 +47,10 @@ DPO_ADMIN_FIELDS = (
 
 class NewsBody(Body):
     title: str = Field(min_length=3, max_length=255)
-    published_at: str | None = None
-    excerpt: str | None = None
-    body: str | None = None
-    cover: str | None = Field(default=None, max_length=500)
+    published_at: str | None = Field(default=None, max_length=64)
+    excerpt: str | None = Field(default=None, max_length=2000)
+    body: str | None = Field(default=None, max_length=100000)
+    cover: str | None = Field(default=None, max_length=255)
     source_url: str | None = Field(default=None, max_length=255)
     origin: Literal["club", "faculty"] = "club"
     status: Literal["draft", "published", "archived"] = "draft"
@@ -67,20 +67,20 @@ class NewsBody(Body):
 
 
 class Variant(Body):
-    sku: str = Field(min_length=1)
-    size: str = None
-    color: str = None
-    stock: int = Field(ge=0)
+    sku: str = Field(min_length=1, max_length=80)
+    size: str | None = Field(default=None, max_length=80)
+    color: str | None = Field(default=None, max_length=80)
+    stock: int = Field(ge=0, le=1000000)
 
 
 class ProductBody(Body):
-    title: str = Field(min_length=3)
-    category: str = Field(min_length=2)
+    title: str = Field(min_length=3, max_length=255)
+    category: str = Field(min_length=2, max_length=100)
     price: int = Field(ge=0, le=9007199254740991)
-    stock: int = Field(default=0, ge=0)
-    description: str | None = None
-    variants_json: list[Variant] | None = None
-    images: list[str] | None = None
+    stock: int = Field(default=0, ge=0, le=1000000)
+    description: str | None = Field(default=None, max_length=50000)
+    variants_json: list[Variant] | None = Field(default=None, max_length=100)
+    images: list[str] | None = Field(default=None, max_length=30)
     status: Literal["draft", "published", "archived"] = "published"
 
 

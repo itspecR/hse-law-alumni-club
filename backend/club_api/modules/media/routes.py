@@ -77,7 +77,7 @@ async def office_content(request: HttpRequest, fileId: str):
     media, id = (request.services.media, guid(fileId))
     file = await office_file(media, id)
     return await media.stream(
-        id, kind="image" if file["type"].startswith("image/") else "audio", range=request.headers.get("range")
+        id, kind="image" if (file["type"] or "").startswith("image/") else "audio", range=request.headers.get("range")
     )
 
 
