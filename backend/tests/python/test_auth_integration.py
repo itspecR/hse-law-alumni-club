@@ -147,3 +147,29 @@ async def test_registration_confirmation_and_secret_projection(database_app):
         confirm = {"email": body["email"], "code": code}
         assert (await client.post("/auth/confirm", json=confirm)).json() == {"ok": True}
         assert (await client.post("/auth/confirm", json=confirm)).json() == {"ok": True, "already": True}
+
+
+@pytest.mark.asyncio
+async def test_member_logout_revokes_previous_jwt_and_allows_new_login(database_app):
+    app = database_app
+    user_id, alumni_id = await fixture(app)
+    email = user_id + "@example.test"
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        assert (await client.post("/auth/logout")).status_code == 401
+        first_login = await client.post("/auth/login", json={"email": email, "password": "synthetic-old-password"})
+        assert first_login.status_code == 200
+        first_headers = {"Authorization": "Bearer " + first_login.json()["token"]}
+        assert (await client.get("/me", headers=first_headers)).status_code == 200
+        logout = await client.post("/auth/logout", headers=first_headers)
+        assert logout.status_code == 200 and logout.json() == {"ok": True}
+        assert (await client.get("/me", headers=first_headers)).status_code == 401
+        assert (await client.post("/auth/logout", headers=first_headers)).status_code == 401
+        second_login = await client.post("/auth/login", json={"email": email, "password": "synthetic-old-password"})
+        assert second_login.status_code == 200
+        second_headers = {"Authorization": "Bearer " + second_login.json()["token"]}
+        assert (await client.get("/me", headers=second_headers)).status_code == 200
+        events = await app.state.database.rows(
+            "SELECT event,actor FROM audit_log WHERE event='member.logout' AND actor=%s",
+            ("alumni:" + alumni_id,),
+        )
+        assert len(events) == 1

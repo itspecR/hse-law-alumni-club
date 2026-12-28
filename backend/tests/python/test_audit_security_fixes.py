@@ -237,3 +237,35 @@ async def test_store_rejects_empty_filters_on_write():
             await store.update("news", {"title": "x"}, filters=empty_filter)
         with pytest.raises(ValueError):
             await store.delete("news", filters=empty_filter)
+
+
+@pytest.mark.asyncio
+async def test_member_logout_route_revokes_alumni_and_requires_auth():
+    app = create_app(
+        Settings(
+            AUTH_SECRET="synthetic-member-logout-secret-for-tests",
+            ADMIN_AUTH_SECRET="synthetic-admin-logout-secret-for-tests",
+        )
+    )
+    revoked = []
+    audited = []
+
+    async def fake_resolve_alumni(request):
+        return {"id": "11111111-1111-4111-8111-111111111111"} if request.headers.get("authorization") else None
+
+    async def fake_revoke(alumni_id):
+        revoked.append(alumni_id)
+
+    async def fake_audit_create(collection, payload):
+        audited.append((collection, payload))
+
+    app.state.auth.resolve_alumni = fake_resolve_alumni
+    app.state.auth.revoke_alumni = fake_revoke
+    app.state.store.create = fake_audit_create
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        unauth = await client.post("/auth/logout")
+        assert unauth.status_code == 401
+        ok = await client.post("/auth/logout", headers={"Authorization": "Bearer member-token"})
+        assert ok.status_code == 200 and ok.json() == {"ok": True}
+    assert revoked == ["11111111-1111-4111-8111-111111111111"]
+    assert audited and audited[0][0] == "audit_log" and audited[0][1]["event"] == "member.logout"

@@ -56,6 +56,7 @@ routes = (
         path("admin/push/broadcast", endpoint({"POST": office_routes.broadcast})),
         path("admin/audit", endpoint({"GET": office_routes.audit_rows})),
         path("auth/login", endpoint({"POST": auth_routes.alumni_login})),
+        path("auth/logout", endpoint({"POST": auth_routes.alumni_logout})),
         path("auth/admin-login", endpoint({"POST": auth_routes.admin_login})),
         path("auth/login-code", endpoint({"POST": auth_routes.alumni_code})),
         path("auth/admin-code", endpoint({"POST": auth_routes.admin_code})),

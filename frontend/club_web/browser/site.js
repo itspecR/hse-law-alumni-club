@@ -133,7 +133,7 @@ async function request(path, method = "GET", body, extra = {}) {
   if (!navigator.onLine && method !== "GET") throw new Error("Нет подключения к интернету. Подключитесь и повторите.");
   const headers = { accept: "application/json", ...extra };
   const session = token();
-  if (session) headers.authorization = `Bearer ${session}`;
+  if (session && !headers.authorization) headers.authorization = `Bearer ${session}`;
   if (path === "/cart" || path === "/orders") headers["x-cart-session"] = cartSession();
   if (body !== undefined && !(body instanceof FormData)) headers["content-type"] = "application/json";
   let response;
@@ -602,13 +602,19 @@ async function handleAction(target) {
   else if (action === "office-filters") (await loadOffice()).toggleOfficeFilters(target);
   else if (action === "logout" || action === "logout-office") {
     let failure;
-    try { if (action === "logout-office" && token(true)) await request("/auth/admin-logout", "POST", {}); }
+    const isOffice = action === "logout-office";
+    const activeToken = token(isOffice);
+    try {
+      if (activeToken) {
+        await request(isOffice ? "/auth/admin-logout" : "/auth/logout", "POST", {}, { authorization: `Bearer ${activeToken}` });
+      }
+    }
     catch (error) { failure = error; }
     finally {
-      store(action === "logout-office" ? officeKey : memberKey, null);
+      store(isOffice ? officeKey : memberKey, null);
       clearSensitiveStorage();
     }
-    if (action === "logout") store("club_cart", null);
+    if (!isOffice) store("club_cart", null);
     await refresh();
     if (failure) throw failure;
   } else if (action === "cookies") openCookies(target);

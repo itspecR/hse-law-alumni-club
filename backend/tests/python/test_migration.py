@@ -33,6 +33,7 @@ def test_all_legacy_routes_are_present():
     expected = {(row["method"], row["path"]) for row in old}
     added = {
         ("GET", "/auth/admin-session"),
+        ("POST", "/auth/logout"),
         ("POST", "/support/ask"),
         ("POST", "/auth/admin-code"),
         ("POST", "/auth/login-code"),
@@ -99,7 +100,7 @@ def test_all_legacy_routes_are_present():
         ("POST", "/support/faq-event"),
     }
     inventory = (expected - retired) | added | portfolio | public | promo | office | education
-    assert actual == inventory and len(actual) == 155
+    assert actual == inventory and len(actual) == 156
 
 
 def test_sentry_privacy():
