@@ -1,48 +1,31 @@
 import asyncio
+import functools
 import hashlib
 import json
+import logging
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from uuid import UUID
 
-from django.db import ConnectionHandler, connections
+from django.apps import apps
+from django.db import ConnectionHandler, connections, models
 
 from club_api.core.errors import ApiError
 from club_api.db.config import database_config
 
+logger = logging.getLogger("club.db")
 MAX_CONNECTIONS = 6
-JSON_FIELDS = frozenset(
-    {
-        "rule_json",
-        "contacts_json",
-        "interests_json",
-        "detail",
-        "marquee",
-        "items_json",
-        "images",
-        "variants_json",
-        "dates",
-        "modules",
-        "teachers",
-        "audience",
-        "results",
-        "advantages",
-        "keys",
-        "reservations",
-        "receipt",
-        "messages",
-        "metadata",
-        "tus_data",
-        "auth_data",
-        "tags",
-        "value",
-        "theme_light_overrides",
-        "theme_dark_overrides",
-        "sources",
-        "sections",
-    }
-)
+
+
+@functools.lru_cache(maxsize=1)
+def json_fields():
+    return frozenset(
+        field.column
+        for model in apps.get_app_config("club_data").get_models()
+        for field in model._meta.local_fields
+        if isinstance(field, models.JSONField) and field.column != "tags"
+    )
 
 
 def parameter(value):
@@ -57,10 +40,11 @@ def parameter(value):
 
 def record(columns, values):
     row = dict(zip(columns, values, strict=True))
+    fields = json_fields()
     for key, value in row.items():
         if isinstance(value, datetime) and value.tzinfo is None:
             row[key] = value.replace(tzinfo=UTC)
-        elif key in JSON_FIELDS and isinstance(value, str):
+        elif key in fields and isinstance(value, str):
             try:
                 row[key] = json.loads(value)
             except ValueError:
@@ -88,12 +72,7 @@ class Connection:
         self.in_transaction = False
 
     async def run(self, function, *args, **kwargs):
-        future = asyncio.get_running_loop().run_in_executor(self.executor, lambda: function(*args, **kwargs))
-        try:
-            return await asyncio.shield(future)
-        except asyncio.CancelledError:
-            await future
-            raise
+        return await asyncio.get_running_loop().run_in_executor(self.executor, lambda: function(*args, **kwargs))
 
     def connect(self):
         self.connection = ConnectionHandler({"default": self.config})["default"]
@@ -121,16 +100,26 @@ class Connection:
             raise RuntimeError("Вложенная транзакция не поддерживается")
         await self.run(self.connection.set_autocommit, False)
         self.in_transaction = True
+        failed = False
         try:
             yield self
         except BaseException:
-            await self.run(self.connection.rollback)
+            failed = True
+            try:
+                await self.run(self.connection.rollback)
+            except Exception:
+                logger.warning("Не удалось откатить транзакцию базы данных")
             raise
         else:
             await self.run(self.connection.commit)
         finally:
             self.in_transaction = False
-            await self.run(self.connection.set_autocommit, True)
+            try:
+                await self.run(self.connection.set_autocommit, True)
+            except Exception:
+                if not failed:
+                    raise
+                logger.warning("Не удалось вернуть autocommit соединения")
 
     async def lock(self, key, *, wait=5):
         name = hashlib.sha256((self.config["NAME"] + ":" + str(key)).encode()).hexdigest()
@@ -144,9 +133,14 @@ class Connection:
         await self.execute("SELECT RELEASE_LOCK(%s)", (name,))
 
     async def close(self):
-        if self.connection:
-            await self.run(self.connection.close)
-        self.executor.shutdown(wait=True)
+        try:
+            if self.connection:
+                await self.run(self.connection.close)
+        except Exception:
+            logger.warning("Не удалось закрыть соединение базы данных")
+        finally:
+            self.connection = None
+            self.executor.shutdown(wait=False)
 
 
 class Database:

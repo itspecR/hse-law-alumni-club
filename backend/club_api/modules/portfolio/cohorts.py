@@ -124,6 +124,15 @@ class CohortRules:
         current = await state.store.read("program_cohorts", filters={"id": {"_eq": id}}, limit=1, connection=connection)
         if id and not current:
             raise ApiError(404, "Поток не найден.")
+        if id and "capacity" in data and data["capacity"] is not None:
+            row = await (
+                await connection.execute(
+                    "SELECT COALESCE(SUM(participants),0) AS taken FROM orders WHERE cohort_id=%s AND status IN ('confirmed','done')",
+                    (id,),
+                )
+            ).fetchone()
+            if data["capacity"] < int((row or {}).get("taken") or 0):
+                raise ApiError(409, "В потоке уже подтверждено больше участников, чем указано мест.")
         if "program_id" not in data:
             return data
         await require_existing(

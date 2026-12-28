@@ -269,17 +269,15 @@ async def rsvp(request: HttpRequest, id: str):
         )
         if not rows:
             raise ApiError(404, "Событие не найдено.")
-        existing = await state.store.read(
-            "event_rsvps",
-            filters={"event_id": {"_eq": id}, "alumni_id": {"_eq": alumni["id"]}},
-            fields=("id", "attended"),
-            limit=1,
-            connection=connection,
+        cursor = await connection.execute(
+            "SELECT id,attended FROM event_rsvps WHERE event_id=%s AND alumni_id=%s LIMIT 1 FOR UPDATE",
+            (id, alumni["id"]),
         )
+        existing = await cursor.fetchone()
         if existing:
-            if existing[0]["attended"]:
+            if existing["attended"]:
                 raise ApiError(400, "Посещение уже отмечено, запись отменить нельзя.")
-            await state.store.delete("event_rsvps", id=existing[0]["id"], connection=connection)
+            await state.store.delete("event_rsvps", id=existing["id"], connection=connection)
             return {"going": False}
         await state.store.create(
             "event_rsvps", {"event_id": id, "alumni_id": alumni["id"], "attended": False}, connection=connection
@@ -391,6 +389,8 @@ async def attend(request: HttpRequest, rsvpId: str):
         if current["attended"]:
             return {"ok": True, "already": True}
         event = await state.store.one("events", row["event_id"], connection=connection)
+        if event.get("status") not in ("published", "done"):
+            raise ApiError(400, "Отметить участие можно только в опубликованном событии.")
         if not event_day_started(event):
             raise ApiError(400, "Отметить участие можно со дня события.")
         undos = (await state.gamification.event_entries(connection, row["alumni_id"], row["event_id"]))["undos"]

@@ -4,7 +4,7 @@ from typing import Literal
 from uuid import UUID
 
 from django.http import HttpRequest
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from club_api.core.errors import ApiError
 from club_api.core.schemas import Body
@@ -22,12 +22,22 @@ class CartItem(Body):
     variant_sku: str | None = None
     qty: int = Field(default=1, ge=1, le=MAX_LINE_QTY)
 
+    @field_validator("variant_sku")
+    @classmethod
+    def clean_sku(cls, value):
+        return (value or "").strip() or None
+
 
 class ChangeQty(Body):
     type: Literal["dpo", "merch"] | None = None
     ref_id: str
     variant_sku: str | None = None
     qty: int = Field(ge=0, le=MAX_LINE_QTY)
+
+    @field_validator("variant_sku")
+    @classmethod
+    def clean_sku(cls, value):
+        return (value or "").strip() or None
 
 
 def cart_session(request):

@@ -24,7 +24,9 @@ async def announce(state, event):
         path = event_path(event)
         await state.push.to_all({"title": "Новое событие", "body": event["title"], "url": path})
         rows = await state.database.rows(
-            "SELECT a.fio,u.email FROM alumni a JOIN directus_users u ON u.id=a.user_id WHERE a.verification_status='verified' AND a.telegram_id IS NULL AND NOT EXISTS(SELECT 1 FROM push_subs p WHERE p.alumni_id=a.id)"
+            "SELECT a.fio,u.email FROM alumni a JOIN directus_users u ON u.id=a.user_id "
+            "WHERE a.verification_status='verified' AND a.status<>'alumni_left' AND u.status='active' "
+            "AND a.telegram_id IS NULL AND NOT EXISTS(SELECT 1 FROM push_subs p WHERE p.alumni_id=a.id)"
         )
         when = parse_date(event["starts_at"]).astimezone(ZoneInfo("Europe/Moscow")).strftime("%d.%m.%Y %H:%M")
         place = "онлайн" if event["format"] == "online" else event["location"] or ""

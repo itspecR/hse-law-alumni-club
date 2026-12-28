@@ -91,7 +91,10 @@ async def import_item(state, pacer, source, item):
     except Exception as error:
         logger.warning("Новость источника не загружена: %s", failure(error), extra={"source": source})
         for id in saved:
-            await state.media.delete(id)
+            try:
+                await state.media.delete(id)
+            except Exception:
+                logger.warning("Не удалось удалить временный файл новости")
         await remember(state.database, source, item, "new", None, None)
         return False
 

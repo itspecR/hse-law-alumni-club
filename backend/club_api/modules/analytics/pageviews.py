@@ -10,6 +10,7 @@ from club_api.core.views import api_view, parse_body
 
 logger = logging.getLogger("club.analytics")
 ROUTE_LIMITS = {("POST", "/analytics/pageview"): 60}
+MAX_DAILY_PATHS = 500
 ALLOWED = [
     "/",
     "/(?:dpo|merch|news|events)(?:/[\\w.-]+)?",
@@ -37,16 +38,37 @@ class PageViewBody(Body):
     path: str = Field(min_length=1, max_length=200)
 
 
+def track_daily_path(state, day, path):
+    tracker = getattr(state, "pageview_paths", None)
+    if tracker is None or tracker[0] != day:
+        tracker = (day, set())
+        state.pageview_paths = tracker
+    seen = tracker[1]
+    if path in seen:
+        return True
+    if len(seen) >= MAX_DAILY_PATHS:
+        return False
+    seen.add(path)
+    return True
+
+
 @api_view(body=PageViewBody)
 async def pageview(request: HttpRequest):
     body = parse_body(request, PageViewBody)
     state, path = (request.services, normalize_page_path(body.path))
     if path and state.database.pool:
+        day = datetime.now(UTC).date()
         try:
-            await state.database.execute(
-                "INSERT INTO club_page_views(day,path,hits) VALUES(%s,%s,1) ON DUPLICATE KEY UPDATE hits=club_page_views.hits+1",
-                (datetime.now(UTC).date(), path),
-            )
+            if track_daily_path(state, day, path):
+                await state.database.execute(
+                    "INSERT INTO club_page_views(day,path,hits) VALUES(%s,%s,1) ON DUPLICATE KEY UPDATE hits=club_page_views.hits+1",
+                    (day, path),
+                )
+            else:
+                await state.database.execute(
+                    "UPDATE club_page_views SET hits=hits+1 WHERE day=%s AND path=%s",
+                    (day, path),
+                )
         except Exception:
             logger.warning("Не удалось записать счётчик страницы")
     return {"ok": True}

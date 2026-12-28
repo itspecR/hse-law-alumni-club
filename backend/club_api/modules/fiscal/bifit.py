@@ -82,9 +82,13 @@ class Bifit:
             if response.status_code == UNAUTHORIZED:
                 self.forget()
                 response = await self.send(method, path, headers or {}, options)
+            if 400 <= response.status_code < 500 and response.status_code not in (401, 408, 429):
+                raise ApiError(422, f"Онлайн-касса отклонила запрос (HTTP {response.status_code}).")
             if not response.is_success:
                 raise ValueError
             return response.json()
+        except ApiError:
+            raise
         except Exception as error:
             raise ApiError(502, FAILURE) from error
 

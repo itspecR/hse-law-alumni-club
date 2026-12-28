@@ -139,6 +139,8 @@ class MemoryConnection:
             (
                 "DELETE FROM club_social",
                 "DELETE FROM club_email_codes",
+                "DELETE FROM club_telegram_links",
+                "DELETE FROM event_rsvps",
                 "DELETE FROM alumni_friends",
                 "DELETE FROM push_subs",
                 "UPDATE orders",

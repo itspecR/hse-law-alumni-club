@@ -151,11 +151,11 @@ async def start_payment(state, number, total, email, receipt):
             number, total, f"Заявка {number} · Клуб выпускников факультета права НИУ ВШЭ", email
         )
         await state.payments.record(number, payment)
-        if url := secure_payment_url(payment.get("confirmation", {}).get("confirmation_url")):
+        if url := secure_payment_url((payment.get("confirmation") or {}).get("confirmation_url")):
             receipt["payment_url"] = url
     except Exception:
+        logger.error("Не удалось создать платеж по заявке")
         await state.payments.creation_failed(number)
-        logger.error("Не удалось создать платёж по заявке")
 
 
 def receipt_line(body, priced):
@@ -222,10 +222,11 @@ async def create_order(request: HttpRequest):
         "member_discount": discount,
         "subtotal": totals["subtotal"],
         "total_estimate": totals["total"],
-        "notified": await notify_order(state, body, number, priced, totals, discount),
+        "notified": False,
     }
     if state.payments.enabled and totals["total"] > 0:
         await start_payment(state, number, totals["total"], body.contact_email, receipt)
+    receipt["notified"] = await notify_order(state, body, number, priced, totals, discount)
     await audit(
         request,
         "order.created",
