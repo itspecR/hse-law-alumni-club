@@ -29,6 +29,7 @@ from club_api.modules.auth.service import (
     auth_service,
     registration_open,
     require_admin,
+    require_alumni,
 )
 from club_api.modules.notifications.mail import CLUB_NAME, EMAIL_CONFIRMATION_KIND, club_subject
 from club_api.modules.telegram.signature import validate_init_data
@@ -43,6 +44,7 @@ TELEGRAM_LOGIN_FAILED = "Не удалось проверить вход чер�
 OFFICE_REVIEW = "Проверьте ее в панели управления, раздел «Выпускники»."
 ROUTE_LIMITS = {
     "/auth/login": 5,
+    "/auth/logout": 20,
     "/auth/admin-login": 5,
     "/auth/admin-code": 10,
     "/auth/login-code": 10,
@@ -295,6 +297,14 @@ async def alumni_code(request: HttpRequest):
         await audit(request, "login.code_fail", actor="email:" + email)
         raise ApiError(400, CODE_INVALID)
     return await alumni_session(request, user, email, ip)
+
+
+@api_view(permission=require_alumni)
+async def alumni_logout(request: HttpRequest):
+    alumni = await require_alumni(request)
+    await auth_service(request).revoke_alumni(alumni["id"])
+    await audit(request, "member.logout", actor="alumni:" + alumni["id"])
+    return {"ok": True}
 
 
 @api_view(permission=require_admin)

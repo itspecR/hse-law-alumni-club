@@ -348,6 +348,12 @@ class AuthService:
             ("admin:" + jti,),
         )
 
+    async def revoke_alumni(self, alumni_id):
+        await self.database.execute(
+            "UPDATE alumni SET token_version=COALESCE(token_version,0)+1 WHERE id=%s",
+            (alumni_id,),
+        )
+
     async def register(self, *, email, password, status, profile, verification=PENDING):
         hashed = await hash_password(password)
         async with self.database.transaction() as connection:

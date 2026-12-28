@@ -1966,13 +1966,31 @@ def test_cabinet_head_keeps_profile_beside_name_and_even_tiles(page, site, width
 
 
 def test_profile_ends_with_logout(page, site):
-    page.add_init_script("localStorage.setItem('club_token','member-qa');")
+    page.add_init_script("localStorage.setItem('club_token','member-qa');localStorage.setItem('club_cart','cart-qa');")
     page.goto("/lk/profile")
     logout = page.locator(".profile-logout").get_by_role("button", name="Выйти", exact=True)
     assert page.locator(".profile-page > section").last.get_attribute("class") == "profile-logout"
     logout.click()
     expect(page.get_by_role("heading", name="Вход для выпускников", exact=True)).to_be_visible()
     assert page.evaluate("localStorage.getItem('club_token')") is None
+    assert page.evaluate("localStorage.getItem('club_cart')") is None
+    calls = [write for write in site[2] if write["path"] == "/auth/logout" and write["method"] == "POST"]
+    assert len(calls) == 1 and calls[0]["headers"].get("authorization") == "Bearer member-qa"
+
+
+@pytest.mark.parametrize("width", [1440, 390])
+def test_member_logout_failure_clears_private_view(page, site, width):
+    page.set_viewport_size({"width": width, "height": 900})
+    page.add_init_script("localStorage.setItem('club_token','member-qa');localStorage.setItem('club_cart','cart-qa');")
+    page.goto("/lk/profile")
+    page.route(
+        "**/api/auth/logout",
+        lambda route: route.fulfill(status=503, json={"error": "Сервис временно недоступен"}),
+    )
+    page.locator(".profile-logout").get_by_role("button", name="Выйти", exact=True).click()
+    expect(page.get_by_role("heading", name="Вход для выпускников", exact=True)).to_be_visible()
+    assert page.evaluate("localStorage.getItem('club_token')") is None
+    assert page.evaluate("localStorage.getItem('club_cart')") is None
 
 
 @pytest.mark.parametrize("width", [390, 1440])
