@@ -2058,7 +2058,7 @@ async def test_campaign_page_shows_story_meter_and_campaign_form(browser_client)
     response = await browser_client.get("/give/intensive")
     page = plain(response.text)
     assert response.status_code == 200 and "<title>Искусство влияния" in page
-    assert '<h1 class="camp-hero__title lux-reveal" id="camp-title" style="--d:1">Искусство влияния</h1>' in page
+    assert '<h1 class="camp-hero__title" id="camp-title">Искусство влияния</h1>' in page
     assert page.count('class="camp-wave__bar"') == 56
     facts = re.search(r'<dl class="camp-facts.*?</dl>', page, re.S)[0]
     assert re.findall(r"<dt>(.*?)</dt><dd>(.*?)</dd>", facts) == [

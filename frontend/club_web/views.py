@@ -130,8 +130,10 @@ async def render_page(request, path, *, fragment):
     if data.get("moved") and not fragment:
         return HttpResponsePermanentRedirect(data["moved"])
     data.update(request=request, fragment=fragment, base="/", asset_version=published_version(PUBLIC))
-    data["meta"] = page_meta(data, site_url(request))
-    data["schema"] = structured_data(data, site_url(request))
+    if not fragment:
+        url = site_url(request)
+        data["meta"] = page_meta(data, url)
+        data["schema"] = structured_data(data, url)
     data["offline_reading"] = can_save_page(
         "/" + path, request.GET, data, fragment=fragment, authorized="authorization" in supplied
     )
@@ -161,13 +163,19 @@ async def static_file(request, path, prefix=""):
         file = (root / path).resolve()
         if not file.is_relative_to(root) or not file.is_file():
             return HttpResponse(status=404)
+        stat_info = file.stat()
     except ValueError, OSError:
         return HttpResponse(status=404)
+
+    etag = f'W/"{stat_info.st_size:x}-{stat_info.st_mtime_ns:x}"'
+    incoming = request.headers.get("if-none-match", "")
+    if incoming and any(tag.strip() in (etag, "*") for tag in incoming.split(",")):
+        return HttpResponse(status=304, headers={"ETag": etag})
 
     body = await asyncio.to_thread(file.read_bytes)
     return HttpResponse(
         body,
-        headers={"Content-Length": str(len(body))},
+        headers={"Content-Length": str(len(body)), "ETag": etag},
         content_type=CONTENT_TYPES.get(file.name) or mimetypes.guess_type(file.name)[0] or "application/octet-stream",
     )
 

@@ -77,8 +77,6 @@ async def me(request: HttpRequest):
     if not verified:
         level["discount"] = 0
     stats = await state.gamification.stats(alumni, ledger) if verified else None
-    if verified:
-        await state.gamification.refresh_achievements(alumni["id"])
     profile = {
         key: alumni[key]
         for key in ("fio", "cohort", "verification_status", "edu_program", "edu_level", "avatar", "referral_code")

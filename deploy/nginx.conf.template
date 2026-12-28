@@ -57,6 +57,7 @@ http {
     }
     server {
         listen 8443 ssl;
+        http2 on;
         ssl_certificate /etc/club/tls/fullchain.pem;
         ssl_certificate_key /etc/club/tls/privkey.pem;
         ssl_protocols TLSv1.2 TLSv1.3;
@@ -109,17 +110,33 @@ http {
             rewrite ^/assets/(.*)$ /media/$1 break;
             proxy_pass http://api:3000;
         }
-        location ~* "^/(?:(?:assets|fonts)/.+\.(?:css|js|svg)|sw\.js|manifest\.webmanifest)$" {
+        location ~* "^/(?:(?:assets|fonts)/.+\.(?:css|js|svg)|sw\.js|manifest\.webmanifest|llms\.txt|speculation-rules\.json)$" {
             gzip on;
             gzip_vary on;
             gzip_proxied any;
             gzip_comp_level 5;
             gzip_min_length 1024;
-            gzip_types text/css text/javascript application/javascript image/svg+xml application/manifest+json;
+            gzip_types text/css text/javascript application/javascript image/svg+xml application/manifest+json application/speculationrules+json text/plain;
             proxy_pass http://web:80;
         }
-        location = /sitemap.xml { proxy_pass http://api:3000; }
-        location = /robots.txt { proxy_pass http://api:3000; }
+        location = /sitemap.xml {
+            gzip on;
+            gzip_vary on;
+            gzip_proxied any;
+            gzip_comp_level 5;
+            gzip_min_length 1024;
+            gzip_types application/xml text/xml;
+            proxy_pass http://api:3000;
+        }
+        location = /robots.txt {
+            gzip on;
+            gzip_vary on;
+            gzip_proxied any;
+            gzip_comp_level 5;
+            gzip_min_length 1024;
+            gzip_types text/plain;
+            proxy_pass http://api:3000;
+        }
         location / { proxy_pass http://web:80; }
     }
 }

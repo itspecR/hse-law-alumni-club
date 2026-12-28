@@ -1,9 +1,13 @@
 import html
 import math
 import re
+import time
 
 from club_api.modules.catalog.scope import PUBLISHED_DPO
 from club_api.modules.support.service import FAQ, log_faq
+
+MAX_QUERY_STEMS = 32
+CATALOG_CACHE_SECONDS = 60
 
 ENDINGS = (
     "ниями",
@@ -85,9 +89,39 @@ def tokenize(value, minimum=2):
     ]
 
 
-def trigger_matches(trigger, tokens):
-    words = tokenize(trigger)
+def trigger_words_match(words, tokens):
     return bool(words) and all(any(same_stem(word, token) for token in tokens) for word in words)
+
+
+def trigger_matches(trigger, tokens):
+    return trigger_words_match(tokenize(trigger), tokens)
+
+
+PREPARED_ANSWERS = [(item, [tokenize(trigger) for trigger in item["triggers"]]) for item in FAQ["answers"]]
+PREPARED_GAPS = [(item, [tokenize(trigger) for trigger in item["triggers"]]) for item in FAQ["gaps"]]
+PREPARED_DURATION = [tokenize(trigger) for trigger in FAQ.get("duration", {}).get("triggers", [])]
+STOPS = tuple(
+    stem(word)
+    for word in (
+        "программа",
+        "курс",
+        "обучение",
+        "формат",
+        "подобрать",
+        "какой",
+        "нужен",
+        "документ",
+        "старт",
+        "стоит",
+        "цена",
+    )
+)
+
+
+def find_prepared(tokens, prepared):
+    return next(
+        (item for item, triggers in prepared if any(trigger_words_match(words, tokens) for words in triggers)), None
+    )
 
 
 def find_trigger(tokens, items):
@@ -145,23 +179,8 @@ def parse_query(query):
                 result["type"] = match[2].upper()
     if match:
         remaining = consume_word(remaining, match.start(), match.end())
-    stops = [
-        stem(word)
-        for word in (
-            "программа",
-            "курс",
-            "обучение",
-            "формат",
-            "подобрать",
-            "какой",
-            "нужен",
-            "документ",
-            "старт",
-            "стоит",
-            "цена",
-        )
-    ]
-    result["stems"] = [word for word in tokenize(remaining, 3) if not any(same_stem(word, stop) for stop in stops)]
+    stems = [word for word in tokenize(remaining, 3) if not any(same_stem(word, stop) for stop in STOPS)]
+    result["stems"] = list(dict.fromkeys(stems))[:MAX_QUERY_STEMS]
     return result
 
 
@@ -191,11 +210,13 @@ def program_to_bot(program):
         if isinstance(item, str) or isinstance(item, dict) and item.get("title")
     )
     start = (program.get("dates") or {}).get("start")
+    title = program["title"]
+    sphere = program.get("direction") or "Программы ДПО"
     return {
         "id": program["id"],
-        "title": program["title"],
+        "title": title,
         "url": program.get("source_url") or "/dpo",
-        "sphere": program.get("direction") or "Программы ДПО",
+        "sphere": sphere,
         "type": type,
         "format": format,
         "formatLabel": program.get("format"),
@@ -204,11 +225,42 @@ def program_to_bot(program):
         "start": "Старт: " + start if start else None,
         "startIso": None,
         "keywords": keywords,
+        "_title_tokens": tuple(dict.fromkeys(tokenize(title, 1))),
+        "_keyword_tokens": tuple(dict.fromkeys(tokenize(" ".join(keywords), 1))),
+        "_sphere_tokens": tuple(dict.fromkeys(tokenize(sphere, 1))),
     }
 
 
-def search(query, programs):
-    parsed = parse_query(query)
+def strip_internal(program):
+    return {key: value for key, value in program.items() if not key.startswith("_")}
+
+
+async def cached_programs(state):
+    pool = getattr(getattr(state, "database", None), "pool", None)
+    if pool:
+        cached = getattr(state, "_faq_programs_cache", None)
+        if cached and time.monotonic() - cached[0] < CATALOG_CACHE_SECONDS:
+            return cached[1]
+    programs = [
+        program_to_bot(row)
+        for row in await state.store.read(
+            "programs",
+            filters=PUBLISHED_DPO,
+            fields=BOT_FIELDS,
+            limit=-1,
+        )
+    ]
+    if pool:
+        state._faq_programs_cache = (time.monotonic(), programs)
+    return programs
+
+
+def stem_hits(words, query_stems):
+    return sum(any(same_stem(query_stem, word) for word in words) for query_stem in query_stems)
+
+
+def search(query, programs, *, parsed=None):
+    parsed = parsed or parse_query(query)
     restrictions = any(parsed[field] is not None for field in ("priceMax", "priceMin", "format", "type"))
     if not parsed["stems"] and not restrictions:
         return {"reason": "empty", "programs": []}
@@ -220,13 +272,14 @@ def search(query, programs):
         and (parsed["priceMax"] is None or program["price"] is not None and program["price"] <= parsed["priceMax"])
         and (parsed["priceMin"] is None or program["price"] is not None and program["price"] >= parsed["priceMin"])
     ]
-
-    def hits(text):
-        words = tokenize(text, 1)
-        return sum(any(same_stem(stem, word) for word in words) for stem in parsed["stems"])
-
+    query_stems = parsed["stems"]
     scores = [
-        (program, hits(program["title"]), hits(" ".join(program["keywords"])), hits(program["sphere"]))
+        (
+            program,
+            stem_hits(program.get("_title_tokens") or tokenize(program["title"], 1), query_stems),
+            stem_hits(program.get("_keyword_tokens") or tokenize(" ".join(program["keywords"]), 1), query_stems),
+            stem_hits(program.get("_sphere_tokens") or tokenize(program["sphere"], 1), query_stems),
+        )
         for program in filtered
     ]
     ranked = sorted(
@@ -281,10 +334,10 @@ def duration_text(programs):
 
 
 async def site_reply(state, query):
-    tokens = tokenize(query)
-    duration = any(trigger_matches(trigger, tokens) for trigger in FAQ.get("duration", {}).get("triggers", []))
-    answer = find_trigger(tokens, FAQ["answers"]) if not duration else None
-    gap = find_trigger(tokens, FAQ["gaps"]) if not duration and not answer else None
+    tokens = list(dict.fromkeys(tokenize(query)))[:MAX_QUERY_STEMS]
+    duration = any(trigger_words_match(words, tokens) for words in PREPARED_DURATION)
+    answer = find_prepared(tokens, PREPARED_ANSWERS) if not duration else None
+    gap = find_prepared(tokens, PREPARED_GAPS) if not duration and not answer else None
     if answer:
         return {"text": answer["text"], "anchor": answer["anchor"], "programs": []}
     if gap:
@@ -294,15 +347,7 @@ async def site_reply(state, query):
             "anchor": "/support",
             "programs": [],
         }
-    programs = [
-        program_to_bot(row)
-        for row in await state.store.read(
-            "programs",
-            filters=PUBLISHED_DPO,
-            fields=BOT_FIELDS,
-            limit=-1,
-        )
-    ]
+    programs = await cached_programs(state)
     if duration and (text := duration_text(programs)):
         return {"text": text, "anchor": "/dpo", "programs": []}
     if re.search(r"подобрать программ|выбрать программ", query, re.I):
@@ -324,20 +369,20 @@ async def site_reply(state, query):
         return {
             "text": "Ближайшие старты:" if selected else "Дат старта в каталоге сейчас нет.",
             "anchor": "/dpo",
-            "programs": selected,
+            "programs": [strip_internal(item) for item in selected],
         }
     found = search(query, programs)
     if found["reason"] not in ("none", "empty"):
         return {
             "text": "Отобраны по вашим условиям:" if found["reason"] == "filter" else "Подходящие программы:",
             "anchor": "/dpo",
-            "programs": found["programs"][:5],
+            "programs": [strip_internal(item) for item in found["programs"][:5]],
         }
     await log_faq(state, kind="none", channel="site")
     return {
         "text": "Ответ не найден. Уточните вопрос или обратитесь в поддержку.",
         "anchor": "/support",
-        "programs": found["programs"][:3],
+        "programs": [strip_internal(item) for item in found["programs"][:3]],
     }
 
 
@@ -345,10 +390,10 @@ async def answer_faq(state, query):
     query = query.strip()
     if len(query) < 2:
         return None
-    tokens = tokenize(query)
-    duration = any(trigger_matches(trigger, tokens) for trigger in FAQ.get("duration", {}).get("triggers", []))
-    answer = find_trigger(tokens, FAQ["answers"]) if not duration else None
-    gap = find_trigger(tokens, FAQ["gaps"]) if not duration and not answer else None
+    tokens = list(dict.fromkeys(tokenize(query)))[:MAX_QUERY_STEMS]
+    duration = any(trigger_words_match(words, tokens) for words in PREPARED_DURATION)
+    answer = find_prepared(tokens, PREPARED_ANSWERS) if not duration else None
+    gap = find_prepared(tokens, PREPARED_GAPS) if not duration and not answer else None
     base = state.settings.PUBLIC_URL.rstrip("/")
 
     def link(path, label):
@@ -363,19 +408,11 @@ async def answer_faq(state, query):
             + link("/support", "открыть обращение")
             + "."
         )
-    programs = [
-        program_to_bot(row)
-        for row in await state.store.read(
-            "programs",
-            filters=PUBLISHED_DPO,
-            fields=BOT_FIELDS,
-            limit=-1,
-        )
-    ]
+    programs = await cached_programs(state)
     if duration and (text := duration_text(programs)):
         return html.escape(text) + "\n\n🌐 " + link(FAQ["duration"]["anchor"], "Программы ДПО")
     if duration:
-        answer, gap = find_trigger(tokens, FAQ["answers"]), find_trigger(tokens, FAQ["gaps"])
+        answer, gap = find_prepared(tokens, PREPARED_ANSWERS), find_prepared(tokens, PREPARED_GAPS)
         if answer:
             return html.escape(answer["text"]) + "\n\n🌐 " + link(answer["anchor"], "Подробнее")
         if gap:
@@ -385,14 +422,16 @@ async def answer_faq(state, query):
                 + link("/support", "открыть обращение")
                 + "."
             )
-    found = search(query, programs)
+    parsed = parse_query(query)
+    found = search(query, programs, parsed=parsed)
     if found["reason"] not in ("none", "empty"):
+        query_stems = parsed["stems"]
         strong = [
             program
             for program in found["programs"]
             if any(
-                any(same_stem(word, title) for title in tokenize(program["title"]))
-                for word in parse_query(query)["stems"]
+                any(same_stem(word, title) for title in program.get("_title_tokens") or tokenize(program["title"]))
+                for word in query_stems
             )
         ]
         selected = strong or found["programs"]

@@ -38,7 +38,7 @@
 {% for event in ([item] if item else items) %}
 <article class="site-event" data-reveal>
 {% if event.cover|media %}
-<img src="{{ event.cover|media }}" alt="" width="560" height="380" loading="lazy">
+<img src="{{ event.cover|media }}" alt="" width="560" height="380"{% if not loop.first %} loading="lazy"{% else %} fetchpriority="high"{% endif %}>
 {% endif %}
 <div>
 <time>{{ event.starts_at|date(true) }}</time>

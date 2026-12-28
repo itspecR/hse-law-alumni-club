@@ -134,20 +134,27 @@ class Push:
         subscriptions = await self.state.store.read(
             "push_subs", filters=filters, fields=("id", "endpoint", "keys"), limit=-1
         )
+        if not subscriptions:
+            return 0
+        encoded_payload = json.dumps(payload, ensure_ascii=False)
+        vapid_key = Vapid.from_string(self.state.settings.secret("VAPID_PRIVATE_KEY"))
+        vapid_claims = {"sub": "mailto:" + (self.state.settings.SMTP_FROM or "club@pravo.hse.ru")}
         connector = aiohttp.TCPConnector(resolver=PublicResolver(), limit=4)
         async with aiohttp.ClientSession(connector=connector, trust_env=False) as session:
-            for subscription in subscriptions:
+            push_session = PushSession(session)
+
+            async def deliver(subscription):
                 try:
                     EndpointBody.endpoint_valid(subscription["endpoint"])
                     async with self.slots:
                         await webpush_async(
                             subscription_info={"endpoint": subscription["endpoint"], "keys": subscription["keys"]},
-                            data=json.dumps(payload, ensure_ascii=False),
-                            vapid_private_key=Vapid.from_string(self.state.settings.secret("VAPID_PRIVATE_KEY")),
-                            vapid_claims={"sub": "mailto:" + (self.state.settings.SMTP_FROM or "club@pravo.hse.ru")},
+                            data=encoded_payload,
+                            vapid_private_key=vapid_key,
+                            vapid_claims=vapid_claims,
                             ttl=3600,
                             timeout=10,
-                            aiohttp_session=PushSession(session),
+                            aiohttp_session=push_session,
                         )
                 except WebPushException as error:
                     if error.response is not None and error.response.status in (404, 410):
@@ -156,6 +163,8 @@ class Push:
                         logger.warning("Push-уведомление не доставлено")
                 except Exception:
                     logger.warning("Push-уведомление не доставлено")
+
+            await asyncio.gather(*(deliver(subscription) for subscription in subscriptions))
         return len(subscriptions)
 
     async def to_alumni(self, id, payload):

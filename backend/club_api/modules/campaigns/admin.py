@@ -10,7 +10,7 @@ from club_api.core.schemas import SAFE_INTEGER_MAX, Body
 from club_api.modules.campaigns.service import (
     CAMPAIGN_TRAINERS,
     PERSON_ROLES,
-    donated,
+    donated_by_campaigns,
     person_roles,
     progress,
 )
@@ -204,9 +204,11 @@ class CampaignLinks(TrainerLinks):
 
     async def attach(self, state, rows):
         rows = await super().attach(state, rows)
-        roles = await person_roles(state, [row["id"] for row in rows])
+        ids = [row["id"] for row in rows]
+        roles = await person_roles(state, ids)
+        totals = await donated_by_campaigns(state, ids)
         return [
-            {**row, "trainer_roles": roles.get(row["id"], {}), **progress(row, await donated(state, row["id"]))}
+            {**row, "trainer_roles": roles.get(row["id"], {}), **progress(row, totals.get(row["id"], 0))}
             for row in rows
         ]
 

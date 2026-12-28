@@ -16,13 +16,7 @@ const PRECACHE = [
   "./offline.html",
   "./manifest.webmanifest",
   "./icon-192.png",
-  "./icon-512.png",
-  "./icon-maskable-512.png",
-  "./icon-180.png",
-  "./icon-152.png",
-  "./icon-167.png",
   "./favicon.ico",
-  "./fonts/fonts.css",
   ...BUILT_ASSETS,
 ].map(scoped);
 

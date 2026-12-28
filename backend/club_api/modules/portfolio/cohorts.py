@@ -1,16 +1,18 @@
 from typing import Literal
 
+from django.db.models import Sum
 from pydantic import Field, field_validator
 
 from club_api.core.errors import ApiError
 from club_api.core.schemas import SAFE_INTEGER_MAX, Body
+from club_api.db.store import model_for
 from club_api.modules.catalog.scope import PORTFOLIO_PROGRAMS
 from club_api.modules.content.admin import content_crud
 from club_api.modules.portfolio.admin import MAX_CAPACITY, canonical_ids
 from club_api.modules.portfolio.dates import iso_date, moscow_today
 from club_api.modules.portfolio.orders import COHORT_USE
 from club_api.modules.portfolio.relations import require_existing
-from club_api.modules.portfolio.seats import COHORT_SEATS, SEATED_STATUSES
+from club_api.modules.portfolio.seats import SEATED_STATUSES
 
 OPEN_ENROLLMENT = "actual"
 COHORT_FIELDS = ("id", "program_id", "starts_on", "price", "capacity", "enrollment", "created_at")
@@ -48,6 +50,8 @@ def cohort_price(program, cohort):
 
 
 async def open_cohorts(state, program_ids, connection=None):
+    if not program_ids:
+        return []
     return await state.store.read(
         "program_cohorts",
         filters={
@@ -63,9 +67,30 @@ async def open_cohorts(state, program_ids, connection=None):
 
 
 async def public_cohorts(state, program, connection):
+    rows = await open_cohorts(state, [program["id"]], connection)
+    if not rows:
+        return []
+    capped = [row["id"] for row in rows if row["capacity"] is not None]
+    taken = {}
+    if capped:
+
+        def fetch_taken():
+            grouped = (
+                model_for("orders")
+                .objects.filter(cohort_id__in=capped, status__in=SEATED_STATUSES)
+                .values("cohort_id")
+                .annotate(taken=Sum("participants"))
+            )
+            return {str(item["cohort_id"]): int(item["taken"] or 0) for item in grouped}
+
+        taken = await connection.run(fetch_taken)
     return [
-        {**row, "price": cohort_price(program, row), "seats_left": await COHORT_SEATS.free(connection, row)}
-        for row in await open_cohorts(state, [program["id"]], connection)
+        {
+            **row,
+            "price": cohort_price(program, row),
+            "seats_left": None if row["capacity"] is None else max(0, row["capacity"] - taken.get(row["id"], 0)),
+        }
+        for row in rows
     ]
 
 
@@ -79,6 +104,8 @@ async def cohorts_by_program(state, programs):
 
 async def with_starts(state, orders):
     ids = list({order["cohort_id"] for order in orders if order["cohort_id"]})
+    if not ids:
+        return [{**order, "starts_on": None} for order in orders]
     rows = await state.store.read("program_cohorts", filters={"id": {"_in": ids}}, fields=("id", "starts_on"), limit=-1)
     starts = {row["id"]: row["starts_on"] for row in rows}
     return [{**order, "starts_on": starts.get(order["cohort_id"])} for order in orders]

@@ -1,3 +1,4 @@
+import functools
 import re
 from datetime import UTC, date, datetime
 from uuid import UUID
@@ -161,6 +162,7 @@ class InsensitiveContains(Lookup):
         return f"LOWER({lhs}) LIKE %s", [*params, value]
 
 
+@functools.cache
 def model_for(table):
     columns(table)
     if table not in apps.all_models["club_data"]:
@@ -171,6 +173,7 @@ def model_for(table):
     return apps.all_models["club_data"][table]
 
 
+@functools.cache
 def attributes(model):
     return {item.column: item.attname for item in model._meta.local_fields if item.column}
 
@@ -293,19 +296,22 @@ class Store:
                     .objects.filter(pages_id__in=[row["id"] for row in rows])
                     .order_by("sort", "pk")
                 )
+                by_collection = {}
+                for collection in ("block_hero", "block_cta"):
+                    ids = [child.item for child in children if child.collection == collection and child.item]
+                    if ids:
+                        by_collection[collection] = {
+                            str(item["id"]): item
+                            for item in records(collection, model_for(collection).objects.filter(pk__in=ids))
+                        }
+                by_page = {}
+                for child in children:
+                    item = by_collection.get(child.collection, {}).get(str(child.item))
+                    by_page.setdefault(child.pages_id, []).append(
+                        {"collection": child.collection, "sort": child.sort, "item": item}
+                    )
                 for row in rows:
-                    row["blocks"] = []
-                    for child in children:
-                        if child.pages_id != row["id"]:
-                            continue
-                        item = (
-                            records(child.collection, model_for(child.collection).objects.filter(pk=child.item))
-                            if child.collection in ("block_hero", "block_cta")
-                            else []
-                        )
-                        row["blocks"].append(
-                            {"collection": child.collection, "sort": child.sort, "item": item[0] if item else None}
-                        )
+                    row["blocks"] = by_page.get(row["id"], [])
                     if hidden_id:
                         del row["id"]
             return normalize(rows)

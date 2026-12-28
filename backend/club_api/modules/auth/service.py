@@ -157,6 +157,19 @@ async def find_user(connection, *, id=None, email=None, lock=False):
             UUID(id)
         except ValueError, TypeError, AttributeError:
             return None
+    target_id = id
+    if lock:
+        lock_sql = (
+            "SELECT id FROM directus_users WHERE id=%s LIMIT 2 FOR UPDATE"
+            if id is not None
+            else "SELECT id FROM directus_users WHERE lower(email)=%s LIMIT 2 FOR UPDATE"
+        )
+        locked = await (
+            await connection.execute(lock_sql, (id if id is not None else email.lower().strip(),))
+        ).fetchall()
+        if len(locked) != 1:
+            return None
+        target_id = str(locked[0]["id"])
     query = (
         "SELECT u.id,u.email,u.password,u.role,u.status,u.provider,u.tfa_secret,u.first_name,u.last_name,"
         "r.name AS role_name,COALESCE(s.token_version,0) AS staff_version,"
@@ -165,11 +178,8 @@ async def find_user(connection, *, id=None, email=None, lock=False):
         "LEFT JOIN club_staff_sessions s ON s.user_id=u.id LEFT JOIN alumni a ON a.user_id=u.id "
         "WHERE "
     )
-    query += "u.id=%s" if id is not None else "lower(u.email)=%s"
-    query += " LIMIT 2"
-    if lock:
-        query += " FOR UPDATE"
-    cursor = await connection.execute(query, (id if id is not None else email.lower().strip(),))
+    query += "u.id=%s LIMIT 2" if target_id is not None else "lower(u.email)=%s LIMIT 2"
+    cursor = await connection.execute(query, (target_id if target_id is not None else email.lower().strip(),))
     rows = await cursor.fetchall()
     return rows[0] if len(rows) == 1 else None
 
@@ -214,9 +224,8 @@ class AuthService:
         match = re.fullmatch("Bearer\\s+(.+)", request.headers.get("authorization", ""), re.I)
         return match[1] if match else None
 
-    async def user(self, *, id=None, email=None, alumni=False, active=False, staff=False):
-        async with self.database.connection() as connection:
-            user = await find_user(connection, id=id, email=email)
+    @staticmethod
+    def filter_user(user, *, alumni=False, active=False, staff=False):
         if not user or (alumni and (not recoverable_alumni(user))):
             return None
         if staff and (not local_account(user) or user["role_name"] not in STAFF_ROLES):
@@ -224,6 +233,14 @@ class AuthService:
         if active and user["status"] != "active":
             return None
         return public_user(user)
+
+    async def user(self, *, id=None, email=None, alumni=False, active=False, staff=False, connection=None):
+        if connection is None:
+            async with self.database.connection() as conn:
+                user = await find_user(conn, id=id, email=email)
+        else:
+            user = await find_user(connection, id=id, email=email)
+        return self.filter_user(user, alumni=alumni, active=active, staff=staff)
 
     async def authenticate(self, email, password, *, scope):
         async with self.database.connection() as connection:
@@ -260,21 +277,32 @@ class AuthService:
         )
 
     async def admin_session(self, payload):
-        if payload.get("jti"):
-            rows = await self.database.rows(
-                "SELECT token_key FROM club_auth_revocations WHERE token_key=%s AND expires_at > now()",
-                ("admin:" + payload["jti"],),
-            )
-            if rows:
-                return None
-        user = await self.user(id=payload["sub"], staff=True, active=True)
+        async with self.database.connection() as connection:
+            if payload.get("jti"):
+                rows = await (
+                    await connection.execute(
+                        "SELECT token_key FROM club_auth_revocations WHERE token_key=%s AND expires_at > now()",
+                        ("admin:" + payload["jti"],),
+                    )
+                ).fetchall()
+                if rows:
+                    return None
+            user = await self.user(id=payload["sub"], staff=True, active=True, connection=connection)
         if not user or payload.get("ver", 0) != user["staff_version"]:
             return None
         return {"userId": user["id"], "role": user["role"], "jti": payload.get("jti")}
 
     async def resolve_admin(self, request):
+        token = self.bearer(request)
+        cacheable = hasattr(request, "background_tasks")
+        cached = getattr(request, "_club_admin_cache", None) if cacheable else None
+        if cached is not None and cached[0] is self and cached[1] == token:
+            return cached[2]
         payload = self.admin_payload(request)
-        return await self.checked(self.admin_session, payload, ADMIN_CHECK_FAILED) if payload else None
+        resolved = await self.checked(self.admin_session, payload, ADMIN_CHECK_FAILED) if payload else None
+        if cacheable:
+            request._club_admin_cache = (self, token, resolved)
+        return resolved
 
     def alumni_payload(self, request):
         token = self.bearer(request)
@@ -282,20 +310,37 @@ class AuthService:
         return payload if payload and is_uuid(payload.get("alumni_id")) else None
 
     async def alumni_session(self, payload):
-        rows = await self.store.read(
-            "alumni", filters={"id": {"_eq": payload["alumni_id"]}}, fields=ALUMNI_FIELDS, limit=1
-        )
-        alumni = rows[0] if rows else None
-        if not alumni or payload.get("ver", 0) != (alumni["token_version"] or 0):
-            return None
-        if alumni["user_id"]:
-            linked = payload["sub"] == alumni["user_id"]
-            return alumni if linked and await self.user(id=alumni["user_id"], alumni=True, active=True) else None
+        async with self.database.connection() as connection:
+            rows = await self.store.read(
+                "alumni",
+                filters={"id": {"_eq": payload["alumni_id"]}},
+                fields=ALUMNI_FIELDS,
+                limit=1,
+                connection=connection,
+            )
+            alumni = rows[0] if rows else None
+            if not alumni or payload.get("ver", 0) != (alumni["token_version"] or 0):
+                return None
+            if alumni["user_id"]:
+                linked = payload["sub"] == alumni["user_id"]
+                return (
+                    alumni
+                    if linked and await self.user(id=alumni["user_id"], alumni=True, active=True, connection=connection)
+                    else None
+                )
         return alumni if alumni["telegram_id"] and payload["sub"] == alumni["telegram_id"] else None
 
     async def resolve_alumni(self, request):
+        token = self.bearer(request)
+        cacheable = hasattr(request, "background_tasks")
+        cached = getattr(request, "_club_alumni_cache", None) if cacheable else None
+        if cached is not None and cached[0] is self and cached[1] == token:
+            return cached[2]
         payload = self.alumni_payload(request)
-        return await self.checked(self.alumni_session, payload, ALUMNI_CHECK_FAILED) if payload else None
+        resolved = await self.checked(self.alumni_session, payload, ALUMNI_CHECK_FAILED) if payload else None
+        if cacheable:
+            request._club_alumni_cache = (self, token, resolved)
+        return resolved
 
     async def revoke_admin(self, jti):
         await self.database.execute(

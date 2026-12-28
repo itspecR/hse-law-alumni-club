@@ -12,7 +12,17 @@ ROOT = Path(__file__).parent
 THEME_LAYER = "lux.css"
 VERSION_LENGTH = 12
 VERSIONED_IMAGE = "themis-alive*.webp"
-MODULE_IMPORT = re.compile(r'(from\s+"\./[\w-]+\.js)"')
+MODULE_IMPORT = re.compile(r'((?:from\s+|import\()"\./[\w-]+\.js)"')
+PRECACHE_SKIP_JS = frozenset({"course.js", "program-editor.js", "format.js"})
+PRECACHE_FONTS = frozenset(
+    {
+        "HSESans-Thin.woff2",
+        "HSESans-Regular.woff2",
+        "HSESans-SemiBold.woff2",
+        "HSESans-Bold.woff2",
+        "HSESans-Italic.woff2",
+    }
+)
 
 
 def responsive_css(css):
@@ -47,10 +57,18 @@ def stamp_assets(destination, version):
 
 
 def built_assets(destination, version):
-    files = [f"./{path.relative_to(destination).as_posix()}?v={version}" for path in versioned_files(destination)]
+    files = [
+        f"./{path.relative_to(destination).as_posix()}?v={version}"
+        for path in versioned_files(destination)
+        if path.name not in PRECACHE_SKIP_JS
+    ]
     files += [
         "./assets/offline.js",
-        *[f"./fonts/{path.name}" for path in sorted((destination / "fonts").glob("*.woff2"))],
+        *[
+            f"./fonts/{path.name}"
+            for path in sorted((destination / "fonts").glob("*.woff2"))
+            if path.name in PRECACHE_FONTS
+        ],
     ]
     return files
 

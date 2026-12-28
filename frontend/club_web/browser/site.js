@@ -1,16 +1,22 @@
-import { prepareMini } from "./mini.js";
 import { prepareDiscovery } from "./discovery.js";
-import { prepareCatalog } from "./catalog.js";
-import { prepareHome } from "./home.js";
-import { prepareGive } from "./give.js";
-import { moduleAction, prepareCourse } from "./course.js";
-import { prepareProgramEditor } from "./program-editor.js";
-import { formatAction, formatKey } from "./format.js";
+import { prepareMini } from "./mini.js";
 import { hideSkeleton, prepareSkeleton } from "./skeleton.js";
 import { focusHeading, focusMark, focusPageStart, restoreFocus } from "./focus.js";
 import { clearInvalid, fieldMessage, invalidControl, markInvalid } from "./field-errors.js";
 import { closeMenus, dismissLoginHint, restoreLoginHint, toggleMenu } from "./menus.js";
 import { focusVision, renderVision } from "./vision.js";
+
+const utf8Encoder = new TextEncoder();
+let courseModule = null;
+let formatModule = null;
+
+function loadCourse() {
+  return (courseModule ||= import("./course.js"));
+}
+
+function loadFormat() {
+  return (formatModule ||= import("./format.js"));
+}
 
 const base = document.body.dataset.base || "/";
 const memberKey = "club_token";
@@ -257,6 +263,7 @@ async function uploadPhoto(input) {
     value.value = saved.id;
     value.dispatchEvent(new Event("input", { bubbles: true }));
     const preview = field.querySelector("[data-image-preview]");
+    if (preview.src?.startsWith("blob:")) URL.revokeObjectURL(preview.src);
     preview.src = URL.createObjectURL(file);
     preview.hidden = false;
   } catch (error) {
@@ -484,7 +491,7 @@ function jsonOrNull(value) {
 }
 
 async function sha256hex(text) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  const digest = await crypto.subtle.digest("SHA-256", utf8Encoder.encode(text));
   return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
@@ -778,11 +785,13 @@ function switchCabinetSection(event) {
 
 function setupPage() {
   prepareDiscovery(url);
-  prepareCatalog(url, notice);
-  prepareHome();
-  prepareGive({ request, solveCaptcha, safeLink, formError });
-  prepareCourse();
-  prepareProgramEditor();
+  if (document.querySelector("#program-data")) void import("./catalog.js").then(mod => mod.prepareCatalog(url, notice));
+  if (document.querySelector(".lux-home")) void import("./home.js").then(mod => mod.prepareHome());
+  if (document.querySelector(".lux-themis")) void import("./themis.js").then(mod => mod.prepareThemis());
+  if (document.querySelector("[data-give-form]")) void import("./give.js").then(mod => mod.prepareGive({ request, solveCaptcha, safeLink, formError }));
+  if (document.querySelector("[data-modules]")) void loadCourse().then(mod => mod.prepareCourse());
+  if (document.querySelector("[data-program-editor]")) void import("./program-editor.js").then(mod => mod.prepareProgramEditor());
+  if (document.querySelector("textarea[data-rich]")) void loadFormat().then(mod => { cachedFormat = mod; });
   alignOfficeNavigation();
   openCabinetSection();
   const recent = document.querySelector("[data-reading-title]");
@@ -814,8 +823,12 @@ function setupPage() {
     const id = audio.closest("[data-episode]")?.dataset.episode;
     if (!id) return;
     const key = "pod-pos-" + id;
+    let lastSavedAt = 0;
+    const savePos = () => { lastSavedAt = Date.now(); store(key, String(Math.floor(audio.currentTime))); };
     audio.addEventListener("loadedmetadata", () => { const position = Number(stored(key, "0")); if (Number.isFinite(position) && position < audio.duration - 5) audio.currentTime = Math.max(0, position); });
-    audio.addEventListener("timeupdate", () => store(key, String(Math.floor(audio.currentTime))));
+    audio.addEventListener("timeupdate", () => { if (Date.now() - lastSavedAt >= 5000) savePos(); });
+    audio.addEventListener("pause", savePos);
+    audio.addEventListener("ended", savePos);
     let retried = false;
     let refreshing = false;
     const player = audio.closest(".site-player");
@@ -911,8 +924,11 @@ document.addEventListener("input", event => {
   if (box && !box.hidden) box.hidden = true;
 });
 
+let cachedFormat = null;
 document.addEventListener("click", switchCabinetSection);
-document.addEventListener("keydown", formatKey);
+document.addEventListener("keydown", event => {
+  if (event.key === "Tab" && cachedFormat) cachedFormat.formatKey(event);
+});
 
 document.addEventListener("click", event => {
   for (const menu of document.querySelectorAll(".office-more[open]")) if (!menu.contains(event.target)) menu.open = false;
@@ -935,8 +951,8 @@ document.addEventListener("click", async event => {
     const action = target.dataset.action;
     if (action === "refresh") await refresh();
     else if (action === "close-toast") target.closest("#toast-error").hidden = true;
-    else if (action.startsWith("module-")) moduleAction(target, action);
-    else if (action === "format") formatAction(target);
+    else if (action.startsWith("module-")) (await loadCourse()).moduleAction(target, action);
+    else if (action === "format") (await loadFormat()).formatAction(target);
     else if (action === "add-person") await addPerson(target);
     else if (action === "quote") await quotePromo(target);
     else if (action === "office-menu") { if (toggleMenu(target)) alignOfficeNavigation(); }
@@ -1153,11 +1169,12 @@ if (cookieBanner) cookieBanner.hidden = ["all", "essential", "0", "1"].includes(
 prepareMini(currentPath(), url);
 const chromeSizes = [[".mobile-tabs", "--tabs-h", 0], ["#cookie-banner", "--cookie-h", 32]];
 const measureChrome = () => {
-  for (const [selector, property, gap] of chromeSizes) {
+  const measurements = chromeSizes.map(([selector, property, gap]) => {
     const node = document.querySelector(selector);
     const pinned = node?.getClientRects().length && getComputedStyle(node).position === "fixed";
-    document.documentElement.style.setProperty(property, (pinned ? node.getBoundingClientRect().height + gap : 0) + "px");
-  }
+    return [property, (pinned ? node.getBoundingClientRect().height + gap : 0) + "px"];
+  });
+  for (const [property, value] of measurements) document.documentElement.style.setProperty(property, value);
 };
 const chromeObserver = new ResizeObserver(measureChrome);
 for (const [selector] of chromeSizes) { const node = document.querySelector(selector); if (node) chromeObserver.observe(node); }
@@ -1187,7 +1204,11 @@ window.addEventListener("online", () => { offlineNotice(); saveReadingPage(); })
 offlineNotice();
 if (navigator.serviceWorker && window.isSecureContext) {
   navigator.serviceWorker.addEventListener("controllerchange", saveReadingPage);
-  void navigator.serviceWorker.register(url("sw.js"), { scope: base }).then(() => navigator.serviceWorker.ready).then(saveReadingPage).catch(() => {});
+  const registerWorker = () => {
+    void navigator.serviceWorker.register(url("sw.js"), { scope: base }).then(() => navigator.serviceWorker.ready).then(saveReadingPage).catch(() => {});
+  };
+  if (document.readyState === "complete") registerWorker();
+  else window.addEventListener("load", registerWorker, { once: true });
 }
 setupPage();
 prepareSkeleton(base);
