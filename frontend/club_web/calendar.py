@@ -2,9 +2,8 @@ import calendar
 import re
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
-from zoneinfo import ZoneInfo
 
-from club_web.formatting import address
+from club_web.formatting import MOSCOW, address
 
 MONTHS = (
     "Январь",
@@ -121,13 +120,13 @@ def calendar_file(event, public_url, now=None):
 
 
 def month_view(events, selected, now=None):
-    now = (now or datetime.now(UTC)).astimezone(ZoneInfo("Europe/Moscow"))
+    now = (now or datetime.now(UTC)).astimezone(MOSCOW)
     year, month = now.year, now.month
     if re.fullmatch(r"20[0-9]{2}-(0[1-9]|1[0-2])", selected or ""):
         year, month = map(int, selected.split("-"))
     grouped = {}
     for event in events:
-        day = instant(event.get("starts_at")).astimezone(ZoneInfo("Europe/Moscow"))
+        day = instant(event.get("starts_at")).astimezone(MOSCOW)
         if (day.year, day.month) == (year, month):
             grouped.setdefault(day.day, []).append(event)
     previous = datetime(year, month, 1) - timedelta(days=1)

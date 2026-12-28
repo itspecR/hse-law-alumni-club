@@ -3,20 +3,23 @@ import logging
 import sentry_sdk
 
 client = None
-CODES = {"request_failed", "database_failed", "job_failed"}
+CODES = {"request_failed", "database_failed", "job_failed", "job_timeout"}
 
 
 def scrub_event(event, _hint):
     message = event.get("message")
     if message not in CODES:
         return None
-    return {
+    cleaned = {
         "event_id": event.get("event_id"),
         "timestamp": event.get("timestamp"),
         "level": "error",
         "message": message,
         "platform": "python",
     }
+    if event.get("environment"):
+        cleaned["environment"] = event["environment"]
+    return cleaned
 
 
 def initialize(settings):
@@ -41,3 +44,13 @@ def initialize(settings):
 def capture(code):
     if client and code in CODES:
         client.capture_event({"level": "error", "message": code})
+
+
+def close():
+    global client
+    active, client = client, None
+    if active:
+        try:
+            active.close(timeout=2.0)
+        except Exception:
+            logging.getLogger("club.api").warning("Не удалось завершить отправку мониторинга ошибок")

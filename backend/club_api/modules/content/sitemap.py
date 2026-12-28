@@ -26,10 +26,11 @@ HIDDEN_PATHS = (
     "/views/",
     "/support/consent",
     "/give/thanks",
+    "/tg",
     "/api/",
 )
 OPEN_PATHS = ("/api/media/",)
-CLEAN_PARAMS = "utm_source&utm_medium&utm_campaign&utm_content&utm_term&source"
+CLEAN_PARAMS = "utm_source&utm_medium&utm_campaign&utm_content&utm_term&source&month"
 JOIN_PATH = "/join"
 ALWAYS = (
     ("/", "1.0", "weekly"),
@@ -39,6 +40,8 @@ ALWAYS = (
     ("/support", "0.5", "monthly"),
     ("/documents", "0.3", "yearly"),
     ("/requisites", "0.3", "yearly"),
+    ("/terms", "0.3", "yearly"),
+    ("/consent", "0.3", "yearly"),
 )
 SECTIONS = (
     ("/portfolio", "portfolio", "0.9", "weekly"),

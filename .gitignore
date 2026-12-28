@@ -54,3 +54,10 @@ frontend/public/assets/themis.js
 frontend/public/assets/menus.js
 frontend/public/assets/vision.js
 frontend/public/assets/format.js
+frontend/public/assets/dom.js
+frontend/public/assets/dialogs.js
+frontend/public/assets/reading.js
+frontend/public/assets/cabinet.js
+frontend/public/assets/audio.js
+frontend/public/assets/support.js
+frontend/public/assets/office-actions.js

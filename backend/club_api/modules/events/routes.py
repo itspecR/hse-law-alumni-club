@@ -378,8 +378,6 @@ async def attend(request: HttpRequest, rsvpId: str):
     admin = await require_admin(request)
     state = request.services
     row = await state.store.one("event_rsvps", guid(rsvpId))
-    if not row:
-        raise ApiError(404, "Запись на событие не найдена.")
     async with state.database.transaction() as connection:
         await acquire_lock(connection, "rsvp:" + row["event_id"] + ":" + row["alumni_id"])
         cursor = await connection.execute("SELECT attended FROM event_rsvps WHERE id=%s FOR UPDATE", (row["id"],))
@@ -420,8 +418,6 @@ async def unattend(request: HttpRequest, rsvpId: str):
     admin = await require_admin(request)
     state = request.services
     row = await state.store.one("event_rsvps", guid(rsvpId))
-    if not row:
-        raise ApiError(404, "Запись на событие не найдена.")
     async with state.database.transaction() as connection:
         await acquire_lock(connection, "rsvp:" + row["event_id"] + ":" + row["alumni_id"])
         cursor = await connection.execute("SELECT attended FROM event_rsvps WHERE id=%s FOR UPDATE", (row["id"],))

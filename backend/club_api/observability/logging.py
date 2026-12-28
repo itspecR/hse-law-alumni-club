@@ -1,6 +1,8 @@
 import json
 import logging
 
+ALLOWED_EXTRA = ("job", "status", "duration_ms", "source", "request_id", "error_type")
+
 
 class JsonFormatter(logging.Formatter):
     def format(self, record):
@@ -10,7 +12,8 @@ class JsonFormatter(logging.Formatter):
             "logger": record.name,
             "msg": record.getMessage(),
         }
-        for name in ("job", "status", "duration_ms"):
-            if hasattr(record, name):
-                event[name] = getattr(record, name)
+        for name in ALLOWED_EXTRA:
+            value = getattr(record, name, None)
+            if value is not None:
+                event[name] = value
         return json.dumps(event, ensure_ascii=False, separators=(",", ":"))

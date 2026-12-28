@@ -61,23 +61,6 @@
   font-weight: 400;
   color: var(--c-text-3);
 }
-.cabinet-header { background: var(--c-bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
-
-.cabinet-header__tools { margin-left: auto; display: flex; align-items: center; gap: 6px; }
-@media (max-width: 700px) {
-  .cabinet-header .club-header__inner {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    height: auto;
-    padding: 8px 16px;
-    gap: 4px 8px;
-  }
-  .cabinet-header .club-header__brand { grid-area: 1 / 1; min-width: 0; min-height: 44px; }
-  .cabinet-header .cabinet-header__tabs { grid-area: 2 / 1; margin-left: 0; }
-  .cabinet-header__tools { display: contents; }
-  .cabinet-header__tools > .club-chrome-icon-btn { grid-area: 1 / 2; justify-self: end; }
-  .cabinet-header__logout { grid-area: 2 / 2; justify-self: end; }
-}
 .club-header__nav {
   display: flex;
   align-items: center;
@@ -180,18 +163,6 @@
   justify-content: space-between;
   align-items: center;
 }
-.club-menu__tools {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 12px;
-}
-.club-menu__tools .club-chrome-icon-btn { padding: 0; border: 1px solid var(--c-line-control); }
-.club-menu__cta {
-  margin-top: 14px;
-  border-bottom: 0 !important;
-  justify-content: center !important;
-}
 
 html.pwa-shell .club-header__nav { display: none; }
 html.pwa-shell .club-header__burger { display: inline-flex; }
@@ -266,12 +237,6 @@ html.pwa-shell .club-header__inner { padding-inline: 16px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .reveal-armed [data-reveal] {
-    opacity: 0.6;
-    transform: translateY(18px);
-    transition: opacity 820ms var(--ease-out), transform 820ms var(--ease-out);
-  }
-  .reveal-armed [data-reveal].is-in { opacity: 1; transform: none; }
   @view-transition { navigation: auto; }
   .club-header { view-transition-name: club-header; }
   .mobile-tabs { view-transition-name: club-tabs; }
@@ -310,7 +275,6 @@ html.pwa-shell .club-header__inner { padding-inline: 16px; }
 .club-auth__aside--photo .club-auth__aside-copy { height: auto; padding-top: 40px; padding-bottom: 40px; }
 
 .club-header__emblem { display: block; flex: none; width: 36px; height: 36px; object-fit: contain; border-radius: 4px; }
-.club-footer__emblem { display: block; flex: none; width: 48px; height: 48px; object-fit: contain; border-radius: 4px; }
 
 .club-menu a[aria-current="page"] { color: var(--c-accent-text); background: var(--c-bg-sunken); padding-inline: 12px; border-radius: var(--r-sm); }
 .club-menu a, .club-menu button { min-height: 44px; }

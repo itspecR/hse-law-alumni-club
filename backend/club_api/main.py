@@ -73,6 +73,9 @@ def create_app(settings=None):
         finally:
             await app.state.media.close()
             await database.close()
+            from club_api.observability.errors import close as close_errors
+
+            close_errors()
 
     app = Application(SimpleNamespace(), lifespan)
     app.state.settings = settings
@@ -122,19 +125,17 @@ def create_app(settings=None):
 
 
 def run():
-    from club_api.server import Server
-
-    settings = load_settings()
     from club_api.observability.errors import initialize
-
-    initialize(settings)
     from club_api.observability.logging import JsonFormatter
+    from club_api.server import Server
 
     handler = logging.StreamHandler()
     handler.setFormatter(JsonFormatter())
     logging.basicConfig(level=logging.INFO, handlers=[handler])
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
+    settings = load_settings()
+    initialize(settings)
     Server(lambda: create_app(settings), settings.API_HOST, settings.API_PORT).run()
 
 

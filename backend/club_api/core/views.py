@@ -92,7 +92,11 @@ def api_view(function=None, *, body=None, permission=None):
             request.background_tasks.clear()
             raw_code = error.args[0] if error.args else None
             code = raw_code if isinstance(raw_code, int) else "connection"
-            logger.error("Ошибка запроса к базе данных: %s", code)
+            logger.error(
+                "Ошибка запроса к базе данных: %s",
+                code,
+                extra={"request_id": getattr(request, "request_id", None), "error_type": type(error).__name__},
+            )
             if code in (DUPLICATE_ENTRY, *FOREIGN_KEY_ERRORS):
                 message = (
                     "Такая запись уже существует." if code == DUPLICATE_ENTRY else "Запись связана с другими данными."
@@ -102,12 +106,15 @@ def api_view(function=None, *, body=None, permission=None):
 
             capture("database_failed")
             return JsonResponse({"error": "Не удалось сохранить или получить данные. Попробуйте позже."}, status=500)
-        except Exception:
+        except Exception as error:
             request.background_tasks.clear()
             from club_api.observability.errors import capture
 
             capture("request_failed")
-            logger.error("Не удалось обработать запрос")
+            logger.error(
+                "Не удалось обработать запрос",
+                extra={"request_id": getattr(request, "request_id", None), "error_type": type(error).__name__},
+            )
             return JsonResponse({"error": "Внутренняя ошибка."}, status=500)
 
     view.body_model = body

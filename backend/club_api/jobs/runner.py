@@ -38,11 +38,15 @@ class Jobs:
 
                 capture("job_timeout")
                 logger.error("Задание %s превысило лимит времени", id, extra={"job": id, "status": "timeout"})
-            except Exception:
+            except Exception as error:
                 from club_api.observability.errors import capture
 
                 capture("job_failed")
-                logger.error("Задание %s завершилось с ошибкой", id, extra={"job": id, "status": "failed"})
+                logger.error(
+                    "Задание %s завершилось с ошибкой",
+                    id,
+                    extra={"job": id, "status": "failed", "error_type": type(error).__name__},
+                )
             finally:
                 self.running.pop(id, None)
 
